@@ -13,7 +13,7 @@ export const MOODS=['okay','tired','pain','sleep'];
 export const WHERE=['colon','stomach','other'];
 const SYMPTOMS=['back pain','colon pain','stomach','nausea','diarrhea','headache','dizzy','tinnitus','cold / flu','other'];
 export const KEY_LABS=['esr','hemoglobin','ferritin','vitamin d'];
-const SCHEDULES=['daily','weekly','as-needed'];
+const SCHEDULES=['daily','alternate','weekly','as-needed'];
 const LIMITS={papers:400,appointments:200,guide:60,milestones:500,doctors:30,entries:20000,labs:2000,meds:100,history:20,import:200,recentDays:120,recentMax:400,page:200};
 const empty=()=>({id:randomUUID(),entries:[],labs:[],meds:[],milestones:[],doctors:[],appointments:[],breast:{intervalMonths:null},crohn:{treatment:''},revision:0});
 export const PERIOD_SIGNS=['pad-2h','double','night','clots'];
@@ -90,13 +90,16 @@ function medData(d){
  check(d.schedule!=='daily'||times.length>0,'A daily medicine needs at least one time.');
  check(d.schedule!=='weekly'||(Number.isInteger(d.weekday)&&d.weekday>=0&&d.weekday<=6),'Choose the day of the week.');
  check(d.startedOn===undefined||d.startedOn===''||isDay(d.startedOn),'Choose a valid start date.');
- return {name,dose:text(d.dose,60,'the dose'),schedule:d.schedule,times:[...times].sort(),weekday:d.schedule==='weekly'?d.weekday:null,notes:text(d.notes,300,'the notes'),startedOn:d.startedOn||'',source:text(d.source,120,'the source')};
+ check(d.until===undefined||d.until===null||d.until===''||isDay(d.until),'Choose a valid end date.');check(!d.until||!d.startedOn||d.until>=d.startedOn,'The end date is before the start.');
+ check(d.notifyAt===undefined||d.notifyAt===null||d.notifyAt===''||isTime(d.notifyAt),'Choose a valid notification time.');
+ return {until:d.until||'',notifyAt:d.notifyAt||'',name,dose:text(d.dose,60,'the dose'),schedule:d.schedule,times:[...times].sort(),weekday:d.schedule==='weekly'?d.weekday:null,notes:text(d.notes,300,'the notes'),startedOn:d.startedOn||'',source:text(d.source,120,'the source')};
 }
 
 function guideData(d){d=d&&typeof d==='object'?d:{};check(GUIDE_KINDS.includes(d.kind),'Choose the kind of note.');const title=text(d.title,120,'the title');check(title,'Write a title.');const body=text(d.body,1200,'the text');check(body,'Write the text.');
  const url=text(d.url,300,'the link');check(!url||/^https:\/\/[^\s]+$/.test(url),'Use a full https link.');return {kind:d.kind,title,body,action:text(d.action,300,'the next step'),source:text(d.source,160,'the source'),url,date:isDay(d.date)?d.date:''};}
 function apptData(d){d=d&&typeof d==='object'?d:{};check(isDay(d.date)&&d.date>='2000-01-01','Choose the date.');check(d.time===undefined||d.time===null||d.time===''||isTime(d.time),'Choose a valid time.');check(APPT_KINDS.includes(d.kind),'Choose what the visit is for.');
- const title=text(d.title,80,'the title');check(title,'Write what the visit is.');return {date:d.date,time:d.time||'',kind:d.kind,title,doctor:text(d.doctor,80,'the doctor'),place:text(d.place,80,'the place'),note:text(d.note,300,'the note'),remind:d.remind!==false};}
+ const title=text(d.title,80,'the title');check(title,'Write what the visit is.');return {date:d.date,time:d.time||'',kind:d.kind,title,doctor:text(d.doctor,80,'the doctor'),place:text(d.place,80,'the place'),note:text(d.note,300,'the note'),remind:d.remind!==false,...notifyOn(d)};}
+function notifyOn(d){const on=d.notifyOn||'',at=d.notifyAt||'';check(!on||isDay(on),'Choose a valid notification day.');check(!at||isTime(at),'Choose a valid notification time.');check(!on===!at,'Choose both the day and the time of the notification.');check(!on||on<=d.date,'The notification must be on or before the visit day.');return {notifyOn:on,notifyAt:at};}
 function paperData(d){d=d&&typeof d==='object'?d:{};check(isStoryDate(d.date),'Choose the paper’s date (a year is enough).');check(PAPER_KINDS.includes(d.kind),'Choose what the paper is.');const title=text(d.title,80,'the title');check(title,'Write a short title.');return {date:d.date,kind:d.kind,title,note:text(d.note,300,'the note')};}
 function milestoneData(d){
  d=d&&typeof d==='object'?d:{};check(isStoryDate(d.date),'Choose the date (a year is enough).');check(STORY_KINDS.includes(d.kind),'Choose what it is about.');
@@ -210,16 +213,18 @@ function labsView(care){
  return tests.sort((a,b)=>a.group.localeCompare(b.group)||a.test.localeCompare(b.test));
 }
 function sleepHours(entries,day,zone,now){const a=dayStart(day,zone),b=dayStart(addDays(day,1),zone);let ms=0,logged=false;for(const e of entries)if(e.kind==='sleep'){const s=e.data.start,t=e.data.end??Math.min(now,b);const overlap=Math.min(t,b)-Math.max(s,a);if(overlap>0){ms+=overlap;logged=true;}}return logged?Math.round(ms/360000)/10:null;}
-function medsView(care,todayDoses,allDoses,today){
+function medsView(care,todayDoses,allDoses,today,zone){
  const weekday=new Date(today+'T12:00:00Z').getUTCDay();
  return care.meds.map(m=>{
-  const active=(!m.stoppedOn||m.stoppedOn>=today)&&(!m.startedOn||m.startedOn<=today);
-  const scheduled=active&&(m.schedule==='daily'||(m.schedule==='weekly'&&m.weekday===weekday));
+  const active=(!m.stoppedOn||m.stoppedOn>=today)&&(!m.startedOn||m.startedOn<=today)&&(!m.until||m.until>=today);
+  const lastDose=allDoses.find(e=>e.data.med===m.id&&e.data.status==='taken')?.occurredAt??null;
+  // Every other day: counted from the last dose taken, or from the start date before the first one.
+  const anchor=lastDose?localDay(lastDose,zone):m.startedOn||'';const gap=anchor?Math.round((Date.parse(today)-Date.parse(anchor))/DAY):null;
+  const scheduled=active&&(m.schedule==='daily'||(m.schedule==='weekly'&&m.weekday===weekday)||(m.schedule==='alternate'&&gap!==null&&(gap===0||gap>=2)));
   const logged=todayDoses.filter(e=>e.data.med===m.id);
   const slots=m.times.length?m.times:['any'];const filled=new Set(logged.filter(e=>e.data.slot).map(e=>e.data.slot));
   const pending=scheduled?slots.filter(t=>!filled.has(t)):[];
-  const lastDose=allDoses.find(e=>e.data.med===m.id&&e.data.status==='taken')?.occurredAt??null;
-  return {id:m.id,name:m.name,dose:m.dose,schedule:m.schedule,times:m.times,weekday:m.weekday,notes:m.notes,startedOn:m.startedOn,stoppedOn:m.stoppedOn,source:m.source,revision:m.revision,active,scheduledToday:scheduled,pendingToday:pending.filter(t=>t!=='any'),doneToday:scheduled&&pending.length===0,takenToday:logged.filter(e=>e.data.status==='taken').length,skippedToday:logged.filter(e=>e.data.status==='skipped').length,lastDose};
+  return {until:m.until??'',notifyAt:m.notifyAt??'',nextDay:m.schedule==='alternate'&&anchor?addDays(anchor,2)>today?addDays(anchor,2):today:null,id:m.id,name:m.name,dose:m.dose,schedule:m.schedule,times:m.times,weekday:m.weekday,notes:m.notes,startedOn:m.startedOn,stoppedOn:m.stoppedOn,source:m.source,revision:m.revision,active,scheduledToday:scheduled,pendingToday:pending.filter(t=>t!=='any'),doneToday:scheduled&&pending.length===0,takenToday:logged.filter(e=>e.data.status==='taken').length,skippedToday:logged.filter(e=>e.data.status==='skipped').length,lastDose};
  });
 }
 const strip=(e,who)=>({id:e.id,kind:e.kind,occurredAt:e.occurredAt,loggedAt:e.loggedAt,loggedBy:e.loggedBy,visibility:e.visibility,source:e.source,data:e.data,revision:e.revision,edited:e.history.length>0,editedBy:e.editedBy??null,editedAt:e.editedAt??null,canEdit:canEdit(e,who)});
@@ -240,7 +245,7 @@ export function careSnapshot(s,who,now=Date.now()){
  const todayList=week.filter(x=>x.day===today).map(x=>x.e);
  const todayBelly=todayList.find(e=>e.kind==='belly')??null;
  const lastCheckin=mine.find(e=>e.kind==='checkin'||e.kind==='belly')??null;
- const labs=labsView(care),allDoses=mine.filter(e=>e.kind==='dose'),meds=medsView(care,todayList.filter(e=>e.kind==='dose'),allDoses,today);
+ const labs=labsView(care),allDoses=mine.filter(e=>e.kind==='dose'),meds=medsView(care,todayList.filter(e=>e.kind==='dose'),allDoses,today,zone);
  const attention=[...labs.filter(t=>t.latest&&outside(t)&&t.trend==='away').map(t=>({type:'lab',key:t.key,test:t.test,status:t.status,direction:t.direction})),...meds.filter(m=>m.scheduledToday&&!m.doneToday).map(m=>({type:'dose',id:m.id,name:m.name,times:m.pendingToday}))];
  const recent=mine.filter(e=>e.occurredAt>=now-LIMITS.recentDays*DAY).slice(0,LIMITS.recentMax);
  const medWeek=meds.map(m=>({id:m.id,days:days.map(d=>({day:d.day,status:week.filter(x=>x.day===d.day&&x.e.kind==='dose'&&x.e.data.med===m.id).map(x=>x.e.data.status)}))}));
@@ -272,6 +277,8 @@ function seedFromEnv(s,raw,now){
  for(const u of data.updates?.labs??[]){const l=s.care?.labs?.find(x=>labKey(x.test)===labKey(u.matchTest)&&x.date===u.matchDate);if(!l){skipped++;continue;}const {matchTest,matchDate,...rest}=u;const next=labData({...l,...rest});if(Object.keys(next).every(k=>JSON.stringify(next[k])===JSON.stringify(l[k]))){skipped++;continue;}
   l.history=[...(l.history??[]),{value:l.value,valueText:l.valueText,unit:l.unit,lo:l.lo,hi:l.hi,rangeText:l.rangeText,flag:l.flag,date:l.date,source:l.source,verified:l.verified,editedBy:'Mahmoud',editedAt:now}].slice(-LIMITS.history);Object.assign(l,next,{revision:l.revision+1,editedBy:'Mahmoud'});added++;}
  for(const k of data.cases??[]){check(k&&typeof k.id==='string'&&/^[\w-]{2,40}$/.test(k.id),'Invalid case.');check(JSON.stringify(k).length<20000,'Case too long.');s.care??={};s.care.cases??=[];const old=s.care.cases.find(x=>x.id===k.id);const next={...k,photos:old?.photos??[]};if(old&&JSON.stringify(old)===JSON.stringify(next)){skipped++;continue;}if(old)s.care.cases[s.care.cases.indexOf(old)]=next;else s.care.cases.push(next);added++;}
+ for(const m of data.meds??[]){if((s.care?.meds??[]).some(x=>x.name.toLowerCase()===String(m.name).toLowerCase())){skipped++;continue;}careChange(s,'Mahmoud','care.med.save',m,now);added++;}
+ for(const a of data.appointments??[]){if((s.care?.appointments??[]).some(x=>x.date===a.date&&x.title===a.title)){skipped++;continue;}careChange(s,'Mahmoud','care.appt.save',a,now);added++;}
  if((data.guide??[]).length){const r=careChange(s,'Mahmoud','care.guide.import',{guide:data.guide},now);added+=r.added;skipped+=r.skipped;}
  return {added,skipped,changed:added>0};
 }
@@ -313,9 +320,16 @@ export function careNotices(s,now=Date.now()){
 
 // Reminders the evening before each appointment (19:00 in Safy's time zone, or right away if added later that evening).
 export function careReminders(s,now=Date.now()){
- const care=s.care;if(!care?.appointments?.length)return [];const zone=careZone(s),today=localDay(now,zone),tomorrow=addDays(today,1),out=[];
+ const care=s.care;if(!care)return [];const zone=careZone(s),today=localDay(now,zone),tomorrow=addDays(today,1),out=[];
+ // Medicine days: Mahmoud chooses the time; Safy gets one message on each day the medicine is due.
+ const doses=(care.entries??[]).filter(e=>e.kind==='dose'&&visible(e,'Safy')).sort((a,b)=>b.occurredAt-a.occurredAt);
+ const todayDoses=doses.filter(e=>localDay(e.occurredAt,zone)===today);
+ for(const m of medsView({meds:(care.meds??[]).filter(m=>m.notifyAt)},todayDoses,doses,today,zone)){if(!m.scheduledToday||m.doneToday||now<instant(today,m.notifyAt,zone))continue;
+  out.push({key:'care:med:'+m.id+':'+today,to:'Safy',body:'Today is a '+m.name+' day'+(m.notes?' · '+m.notes:'')+'.'});}
+ for(const a of care.appointments??[]){if(a.remind===false||!a.notifyOn||a.notifyOn!==today||now<instant(today,a.notifyAt,zone))continue;const when=a.time?' at '+a.time:'';const what=a.title+(a.doctor?' with '+a.doctor:'');const day=a.date===today?'Today':a.date===tomorrow?'Tomorrow':'On '+a.date;
+  out.push({key:'care:apptnote:'+a.id+':'+a.notifyOn+a.notifyAt,to:'Safy',body:day+when+': '+what+'.'});}
  const evening=instant(today,'19:00',zone);if(now<evening)return out;
- for(const a of care.appointments){if(a.remind===false||a.date!==tomorrow)continue;const when=a.time?' at '+a.time:'';const what=a.title+(a.doctor?' with '+a.doctor:'');
+ for(const a of care.appointments??[]){if(a.remind===false||a.notifyOn||a.date!==tomorrow)continue;const when=a.time?' at '+a.time:'';const what=a.title+(a.doctor?' with '+a.doctor:'');
   out.push({key:'care:appt:'+a.id+':'+a.date+(a.time||'')+':Safy',to:'Safy',body:'Tomorrow'+when+': '+what+'.'});
   out.push({key:'care:appt:'+a.id+':'+a.date+(a.time||'')+':Mahmoud',to:'Mahmoud',body:'Safy has '+what+' tomorrow'+when+'.'});}
  return out;
