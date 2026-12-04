@@ -55,10 +55,10 @@ test('every answer has a level; each level has words in both languages; odds add
  for(const lang of ['en','ar']){const words=readFileSync(new URL(`../word-lists/answers-${lang}.txt`,import.meta.url),'utf8').split('\n').map(w=>w.trim()).filter(Boolean);
   const count={easy:0,medium:0,hard:0};for(const w of words)count[tierFor(w,lang)]++;for(const k of Object.keys(count))assert.ok(count[k]>=30,lang+' '+k+' '+count[k]);}
 });
-test('over many days the levels come out near 10/30/60',()=>{
+test('over many days the levels come out near 20/40/40',()=>{
  const seen={easy:0,medium:0,hard:0};
  for(let i=0;i<600;i++){const s=fresh();wordChange(s,'Mahmoud','word.daily',{},Date.parse('2026-11-28T10:00:00Z'));seen[s.word.daily.answer.level]++;}
- assert.ok(seen.easy>25&&seen.easy<100,JSON.stringify(seen));assert.ok(seen.medium>130&&seen.medium<230,JSON.stringify(seen));assert.ok(seen.hard>300&&seen.hard<420,JSON.stringify(seen));
+ assert.ok(seen.easy>80&&seen.easy<160,JSON.stringify(seen));assert.ok(seen.medium>190&&seen.medium<290,JSON.stringify(seen));assert.ok(seen.hard>190&&seen.hard<290,JSON.stringify(seen));
 });
 test('the English bank is big and has no odd words',()=>{
  const all=readFileSync(new URL('../word-lists/answers-en.txt',import.meta.url),'utf8').trim().split('\n');
