@@ -70,7 +70,7 @@ function entryForm(kind,e,opts={}){
  saveRow(form,'Save',async status=>{const data=read(),extra=m();if(e)await run(()=>ctx.command('care.entry.edit',{id:e.id,revision:e.revision,data,...extra}),status);else await run(()=>ctx.command('care.entry.add',{kind,data,...extra}),status);},e);
 }
 function openLog(){const root=sheet(isSafy()?'Add for me':'Log for Safy'),grid=make('div',undefined,root,'care-log-grid');
- const opts=[['belly','Belly','gut','#E7A3BC'],['bathroom','+1 Bathroom','plus','#B4A6E6'],['checkin','Feelings','smile','#CDAE78'],['dose','Log dose','pill','#CDAE78'],['period','Period','drop','#E7A3BC'],['flare',isSafy()?'Rough patch':'Flare start / end','pulse','#E7A3BC'],['note','Note','note','#CDAE78'],['lab','Lab result','flask','#E7A3BC']];
+ const opts=[['dose','Log dose','pill','#CDAE78'],['period','Period','drop','#E7A3BC'],['flare',isSafy()?'Rough patch':'Flare start / end','pulse','#E7A3BC'],['note','Note','note','#CDAE78'],['lab','Lab result','flask','#E7A3BC']];
  for(const [k,label,ic,color] of opts){const b=button('',grid,async()=>{if(k==='bathroom'){dialog.close();const r=await add('bathroom',{count:1});toast('Bathroom visit logged',{id:r.id,revision:1});return;}if(k==='lab')return labForm();entryForm(k);},'care-log-option');icon(ic,b,color);make('span',label,b);}
  make('p','Every entry keeps when it happened, when it was logged, and by whom.',root,'personal-muted');}
 async function quick(mood){try{const r=await add('checkin',{moods:[mood]});toast('Saved · '+MOOD[mood]+' · '+fmtTime(Date.now()),{id:r.id,revision:1});}catch{}}
@@ -381,8 +381,12 @@ function render(){const root=$('#care');if(!root)return;const c=care();const bac
  const top=make('div',undefined,head,'calm-row');make('span',isSafy()?'Your health file':'Kept up to date by you',top,'calm-meta');button('✎ Update',top,openUpdate,'calm-update');
  make('h2','Safy’s health',head);make('p',isSafy()?'Everything about your health, in one quiet place. Nothing to fill in.':'Everything about Safy’s health, in one quiet place.',head,'calm-intro');
  const dl=button('',page,()=>downloadFile(dl),'calm-download');make('span','⤓',dl,'calm-download-icon');const dlt=make('span',undefined,dl);make('strong','Download for the doctor',dlt);make('small','One PDF with her story, medicines and labs',dlt);
- renderScoreCard(page,c);
+ // The daily 'Taking care' score card was removed in Dec 2026: Health is a file to keep organized, not a daily log.
  renderApptCard(page,c);
+ // Medicines now
+ const meds=c.meds.filter(m=>m.active);const ms=make('section',undefined,page,'calm-section');const mh=make('div',undefined,ms,'calm-row');make('h3','MEDICINES NOW',mh);const mc=make('div',undefined,ms,'calm-card');
+ if(!meds.length)make('p','No medicines recorded yet.',mc,'calm-quiet');
+ for(const m of meds){const r=button('',mc,openMeds,'calm-item');make('span',m.name,r).dir='auto';const when=m.schedule==='as-needed'?'When needed':m.schedule==='weekly'?'Weekly':m.schedule==='alternate'?'Every other day':m.times.length?m.times.join(' · '):'Daily';make('small',[m.dose,when,m.startedOn?'since '+fmtDate(m.startedOn):''].filter(Boolean).join(' · '),r).dir='auto';}
  // Crohn's first
  const esr=c.labs.find(t=>t.latest&&t.key.startsWith('esr · first'))||c.labs.find(t=>t.latest&&t.key.startsWith('esr'));const cr=button('',page,()=>{storyFilter='crohn';showView('story');},'calm-crohn');
  const crTop=make('span',undefined,cr,'calm-row');make('span','CROHN’S',crTop,'calm-eyebrow lav');make('span','›',crTop,'calm-chev');
@@ -406,10 +410,6 @@ function render(){const root=$('#care');if(!root)return;const c=care();const bac
   const top=[...guide.filter(g=>g.kind==='remember'),...guide.filter(g=>g.kind==='ask')].slice(0,3);
   if(top.length){const list=make('div',undefined,box,'calm-worth-list');make('small','DON’T FORGET',list,'calm-worth-label');for(const g of top){const r=button('',list,()=>openGuide(g.id),'calm-worth-item');make('i',g.kind==='ask'?'?':'!',r,g.kind);make('span',g.title,r).dir='auto';}}
   if(guide.length)button('Read all '+guide.length+' notes ›',box,()=>openGuide(),'calm-worth-more');}
- // Medicines now
- const meds=c.meds.filter(m=>m.active);const ms=make('section',undefined,page,'calm-section');const mh=make('div',undefined,ms,'calm-row');make('h3','MEDICINES NOW',mh);const mc=make('div',undefined,ms,'calm-card');
- if(!meds.length)make('p','No medicines recorded yet.',mc,'calm-quiet');
- for(const m of meds){const r=button('',mc,openMeds,'calm-item');make('span',m.name,r).dir='auto';const when=m.schedule==='as-needed'?'When needed':m.schedule==='weekly'?'Weekly':m.schedule==='alternate'?'Every other day':m.times.length?m.times.join(' · '):'Daily';make('small',[m.dose,when,m.startedOn?'since '+fmtDate(m.startedOn):''].filter(Boolean).join(' · '),r).dir='auto';}
  // Her story preview
  const ev=storyEvents(c);if(ev.length){const ss=make('section',undefined,page,'calm-section');const sh=make('div',undefined,ss,'calm-row');make('h3','HER STORY',sh);button('Full story ›',sh,()=>{storyFilter='all';showView('story');},'calm-link');
   const card=button('',ss,()=>{storyFilter='all';showView('story');},'calm-card calm-mini');for(const e of ev.slice(0,3)){const r=make('span',undefined,card,'calm-mini-row');const dot=make('i',undefined,r);dot.style.background=KIND_COLOR[e.kind];const t=make('span',undefined,r);make('small',(e.label?e.label+' ':'')+e.year,t);make('span',e.title,t);}}
@@ -457,7 +457,7 @@ function renderStory(root,c){const page=make('div',undefined,root,'calm-page');c
   else if(e.paper){const p=button('📄 '+e.paper+' ›',body,()=>e.open?e.open():e.m?milestoneForm(e.m):null,'calm-paper-link');p.dir='auto';}
   if(e.m)button('Edit',body,()=>milestoneForm(e.m),'calm-edit-link');}}
 function openUpdate(){const root=sheet('Update Safy’s file'),grid=make('div',undefined,root,'care-log-grid');
- for(const [label,ic,fn] of [['Lab result','flask',()=>labForm()],['Import a file','list',importLabs],['Medicine','pill',()=>medForm()],['Story step','note',()=>milestoneForm()],['Doctor','plus',()=>doctorForm()],['Crohn’s treatment','gut',crohnForm],['Paper (photo or PDF)','plus',()=>paperForm()],['Appointment','list',()=>apptForm()],['Sleep','moon',()=>entryForm('sleep')],['Period','drop',()=>entryForm('period')],['Breast check','note',breastSheet]]){const b=button('',grid,fn,'care-log-option');icon(ic,b,'#CDAE78');make('span',label,b);}
+ for(const [label,ic,fn] of [['Paper (photo or PDF)','plus',()=>paperForm()],['Lab result','flask',()=>labForm()],['Import a file','list',importLabs],['Medicine','pill',()=>medForm()],['Appointment','list',()=>apptForm()],['Story step','note',()=>milestoneForm()],['Doctor','plus',()=>doctorForm()],['Crohn’s treatment','gut',crohnForm],['Period','drop',()=>entryForm('period')],['Breast check','note',breastSheet]]){const b=button('',grid,fn,'care-log-option');icon(ic,b,'#CDAE78');make('span',label,b);}
  make('p','Copy everything exactly as it is on the paper.',root,'personal-muted');}
 function milestoneForm(m){const root=sheet(m?'Edit story step':'Add a story step'),form=make('form',undefined,root);
  const date=field(form,'When · a year (2021), a month (2021-05) or a full date','text',m?.date??'');date.required=true;date.placeholder='2026-11-12';

@@ -197,10 +197,9 @@ function bindTable(c){
 }
 function bindPower(bar){
  // Precise power: 100% needs a long pull (the finger can keep going below the bar), every 1% is the same extra force,
- // a big number shows on the table while pulling, and Android phones tick lightly every 10%.
+ // and Android phones tick lightly every 10%.
  let start=null,lastTen=0;const fill=bar.querySelector('.billiards-power-fill'),label=bar.querySelector('.billiards-power-value');
- const big=()=>view.powerBig;
- const paint=()=>{const pc=Math.round(power*100);fill.style.height=pc+'%';label.textContent=pc+'%';const b=big();if(b){b.textContent=pc+'%';b.hidden=start===null||pc===0;}};view.paintPower=paint;paint();
+  const paint=()=>{const pc=Math.round(power*100);fill.style.height=pc+'%';label.textContent=pc+'%';};view.paintPower=paint;paint();
  let reach=300;const span=()=>reach;
  bar.addEventListener('pointerdown',e=>{if(!myTurn(shown())||busy)return;unlock();capture(bar,e);start=e.clientY;reach=Math.max(160,Math.min(bar.clientHeight*1.6,window.innerHeight-e.clientY-14));lastTen=0;power=0;paint();draw();});
  bar.addEventListener('pointermove',e=>{if(start===null)return;power=Math.max(0,Math.min(1,Math.round((e.clientY-start)/span()*100)/100));const ten=Math.floor(power*10);if(ten!==lastTen){lastTen=ten;try{navigator.vibrate?.(ten===10?18:7);}catch{}}paint();draw();});
@@ -251,7 +250,7 @@ function buildLive(root){
  view.together=btn('Play with '+other(),foot,()=>{switchMode('shared');save();},'billiards-switch');view.together.title='Your game with the computer stays saved';
  view.leave=btn('Leave game',foot,async()=>{const g=game();if(await window.OurGameUI.confirm({title:'Leave this game?',message:'The game ends without a win. Minimize instead to keep it saved.',confirmLabel:'Leave game'}))await command('leave',{},g);},'billiards-leave');
  view.overlay=make('div',undefined,root,'billiards-overlay');
- view.powerBig=make('div',undefined,stage,'billiards-power-big');view.powerBig.hidden=true;view.powerBig.setAttribute('aria-hidden','true');bindPower(bar);bindWheel(view.wheel);view.liveSig='';
+ bindPower(bar);bindWheel(view.wheel);view.liveSig='';
  if(typeof ResizeObserver!=='undefined'){view.resize?.disconnect();view.resize=new ResizeObserver(()=>fit());view.resize.observe(view.tableBox);}
  requestAnimationFrame(fit);
 }
