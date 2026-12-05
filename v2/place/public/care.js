@@ -70,7 +70,7 @@ function entryForm(kind,e,opts={}){
  saveRow(form,'Save',async status=>{const data=read(),extra=m();if(e)await run(()=>ctx.command('care.entry.edit',{id:e.id,revision:e.revision,data,...extra}),status);else await run(()=>ctx.command('care.entry.add',{kind,data,...extra}),status);},e);
 }
 function openLog(){const root=sheet(isSafy()?'Add for me':'Log for Safy'),grid=make('div',undefined,root,'care-log-grid');
- const opts=[['belly','Belly','gut','#E7A3BC'],['bathroom','+1 Bathroom','plus','#B4A6E6'],['checkin','Feelings','smile','#CDAE78'],['sleep','Sleep','moon','#B4A6E6'],['dose','Log dose','pill','#CDAE78'],['period','Period','drop','#E7A3BC'],['flare',isSafy()?'Rough patch':'Flare start / end','pulse','#E7A3BC'],['note','Note','note','#CDAE78'],['lab','Lab result','flask','#E7A3BC']];
+ const opts=[['belly','Belly','gut','#E7A3BC'],['bathroom','+1 Bathroom','plus','#B4A6E6'],['checkin','Feelings','smile','#CDAE78'],['dose','Log dose','pill','#CDAE78'],['period','Period','drop','#E7A3BC'],['flare',isSafy()?'Rough patch':'Flare start / end','pulse','#E7A3BC'],['note','Note','note','#CDAE78'],['lab','Lab result','flask','#E7A3BC']];
  for(const [k,label,ic,color] of opts){const b=button('',grid,async()=>{if(k==='bathroom'){dialog.close();const r=await add('bathroom',{count:1});toast('Bathroom visit logged',{id:r.id,revision:1});return;}if(k==='lab')return labForm();entryForm(k);},'care-log-option');icon(ic,b,color);make('span',label,b);}
  make('p','Every entry keeps when it happened, when it was logged, and by whom.',root,'personal-muted');}
 async function quick(mood){try{const r=await add('checkin',{moods:[mood]});toast('Saved · '+MOOD[mood]+' · '+fmtTime(Date.now()),{id:r.id,revision:1});}catch{}}
@@ -131,11 +131,7 @@ function renderApptCard(page,c){const a=nextAppt(c);if(!a)return;const card=butt
  make('strong',weekday(a.date)+(a.time?' · '+a.time:''),card);make('span',[a.title,a.doctor].filter(Boolean).join(' · '),card,'calm-appt-what').dir='auto';
  const asks=(c.guide??[]).filter(g=>g.kind==='ask').length;const foot=make('span',undefined,card,'calm-appt-foot');if(a.remind)make('small','🔔 Reminder the evening before',foot);if(asks)make('small',asks+' questions ready',foot);}
 function renderBodyTiles(page,c){const grid=make('div',undefined,page,'calm-tiles');
- // Sleep
- const nights=sleepNights(c),st=sleepStats(nights),open=openSleep(c);const t1=make('div',undefined,grid,'calm-tile sleep');const h1=button('',t1,()=>showView('sleep'),'calm-tile-head');make('span','SLEEP',h1,'calm-eyebrow');
- if(open)make('strong','Asleep',h1);else if(nights[0]&&dayNum(nights[0].day)>=dayNum(c.today)-1){make('strong',hrs(nights[0].hours),h1);make('small',nights[0].segs.length>1?(nights[0].day===c.today?'today':'yesterday')+' · '+nights[0].segs.map(x=>hrs(x.hours).replace(' h','')).join(' + ')+' h':nights[0].quality?QUAL[nights[0].quality]:'last night',h1);}else make('strong','—',h1);
- if(st)make('small',hrs(st.avg)+' avg this week',h1);bars(h1,nights,7);
- if(isSafy()||open)button(open?'☀ I’m awake':'🌙 Going to sleep',t1,()=>open?wakeNow(open):sleepNow(),'calm-tile-action');else button('＋ Log a night',t1,()=>entryForm('sleep'),'calm-tile-action');
+ // Sleep tracking was removed in Dec 2026 (old nights stay saved, just not shown).
  // Period
  const ci=cycleInfo(c),act=periodActive(c);const t2=make('div',undefined,grid,'calm-tile period');const h2=button('',t2,()=>showView('period'),'calm-tile-head');make('span','PERIOD',h2,'calm-eyebrow');
  if(act){const n=dayNum(c.today)-dayNum(localDay(act.occurredAt))+1;make('strong','Day '+n,h2);make('small',n>7?'Longer than 7 days':'Period now',h2,n>7?'warn':'');}
@@ -235,11 +231,10 @@ function checkupPart(c){let pts=20;const notes=[];const bi=breastInfo(c);if(bi.d
  const blood=c.labs.filter(t=>t.latest&&/^(hemoglobin|ferritin)/.test(t.key)).map(t=>t.latest.date).sort().at(-1);if(blood&&dayNum(c.today)-dayNum(blood)>183){pts-=10;notes.push('blood count is over 6 months old');}
  const next=nextAppt(c);return {key:'checks',icon:'🩺',name:'Check-ups',max:20,pts:Math.max(0,pts),detail:notes.length?'To book: '+notes.join(' · '):'Nothing overdue'+(next?' · next visit '+daysText(next.date):''),short:notes.length?'to book':'on track'};}
 function checkinPart(c,extra){const days=new Set(windowDays(c));const on=new Set([...c.entries.filter(e=>e.kind!=='dose').map(e=>localDay(e.occurredAt)),...(extra?.days??[])].filter(d=>days.has(d)));return {key:'checkin',icon:'✍️',name:'Check-ins',max:20,pts:20*on.size/WINDOW,detail:'Something logged on '+on.size+' of 7 days',short:on.size+' of 7'};}
-function careScore(c,extra){const parts=[medPart(c,extra),sleepPart(c,extra),checkupPart(c),checkinPart(c,extra)].filter(Boolean);const live=parts.filter(p=>p.pts!==null);const max=live.reduce((t,p)=>t+p.max,0);const score=max?Math.round(live.reduce((t,p)=>t+Math.round(p.pts),0)*100/max):0;return {score,parts};}
+function careScore(c,extra){const parts=[medPart(c,extra),checkupPart(c),checkinPart(c,extra)].filter(Boolean);const live=parts.filter(p=>p.pts!==null);const max=live.reduce((t,p)=>t+p.max,0);const score=max?Math.round(live.reduce((t,p)=>t+Math.round(p.pts),0)*100/max):0;return {score,parts};}
 function careStreak(c){const days=new Set(c.entries.map(e=>localDay(e.occurredAt)));let cur=0,d=days.has(c.today)?c.today:addDay(c.today,-1);while(days.has(d)){cur++;d=addDay(d,-1);}
  let best=0,run=0,prev=null;for(const x of [...days].sort()){run=prev&&dayNum(x)-dayNum(prev)===1?run+1:1;best=Math.max(best,run);prev=x;}return {cur,best:Math.max(best,cur)};}
 function nextStep(c,base){const opts=[];const nights=sleepNights(c);const y=c.today;
- if(!openSleep(c)&&!nights.some(n=>n.day===y))opts.push(['Log last night’s sleep',{nights:[{day:y,hours:7.5,bed:23*60}]},()=>entryForm('sleep')]);
  const due=c.meds.filter(m=>m.active&&m.scheduledToday&&!m.doneToday);for(const m of due){const slot=m.pendingToday?.[0]??null;opts.push(['Take '+m.name+(slot?' · '+slot:''),{doses:[{data:{med:m.id,slot},occurredAt:Date.now()}]},()=>openMeds()]);}
  if(!c.entries.some(e=>localDay(e.occurredAt)===c.today&&e.kind!=='dose'))opts.push(['Write how today feels',{days:[c.today]},()=>entryForm('checkin')]);
  let best=null;for(const [label,extra,go] of opts){const gain=careScore(c,extra).score-base;if(gain>0&&(!best||gain>best.gain))best={label,gain,go};}return best;}

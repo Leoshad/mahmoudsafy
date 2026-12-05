@@ -96,3 +96,6 @@
 /* Instant feedback: the tapped card lifts toward the pile while the move is sent. */
 #our-place-trial .ocho-hand .ocho-card.ocho-sending,#our-place-trial .ocho-hand .ocho-card.ocho-sending:disabled{transform:translateY(-22px) scale(.94);opacity:.45;filter:none;transition:transform .12s ease-out,opacity .12s ease-out;pointer-events:none}
 @media (prefers-reduced-motion: reduce){#our-place-trial .ocho-hand .ocho-card.ocho-sending,#our-place-trial .ocho-hand .ocho-card.ocho-sending:disabled{transform:none;transition:none}}
+
+/* quick taps on cards: no double-tap zoom gesture swallowing the first tap */
+#our-place-trial .ocho-hand .ocho-card,#our-place-trial .ocho-actions button,#our-place-trial .ocho-stock{touch-action:manipulation}

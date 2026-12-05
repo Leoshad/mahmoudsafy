@@ -5,7 +5,7 @@
 export const TABLE=Object.freeze({width:500,height:1000,radius:16,cornerMouth:46,sideMouth:37,headString:750,footSpot:250,dt:1/240});
 const {width:W,height:H,radius:R,cornerMouth:CM,sideMouth:SM,dt:DT}=TABLE;
 // Cloth drag: a constant part plus a speed part, so fast balls slow quickly and slow balls glide to a soft stop.
-const ROLL_A=95,ROLL_K=.75,NATURAL=.46,STOP=4,BALL_E=.94,RAIL_E=.76,RAIL_GRIP=.97,MIN_SPEED=320,MAX_SPEED=3200,MAX_STEPS=240*14;
+const ROLL_A=95,ROLL_K=.75,NATURAL=.46,STOP=4,BALL_E=.94,RAIL_E=.76,RAIL_GRIP=.97,MIN_SPEED=150,MAX_SPEED=3200,MAX_STEPS=240*14;
 // Cushions: straight rails between pocket mouths, each with rounded jaw tips.
 const RAILS=[
  {ax:CM,ay:0,bx:W-CM,by:0,nx:0,ny:1},{ax:CM,ay:H,bx:W-CM,by:H,nx:0,ny:-1},
@@ -16,7 +16,11 @@ export const POCKETS=Object.freeze([[-6,-6],[W+6,-6],[-14,H/2],[W+14,H/2],[-6,H+
 export const GROUP=id=>id>=1&&id<=7?'solids':id>=9&&id<=15?'stripes':null;
 // Gentle curve: fine control for soft shots, full power still breaks hard.
 export const SPEED=Object.freeze({min:MIN_SPEED,max:MAX_SPEED});
-export const speedFor=power=>MIN_SPEED+(MAX_SPEED-MIN_SPEED)*Math.min(1,Math.max(0,power))**1.6;
+// Power is linear: every 1% adds the same cue speed (about 30 units), from a soft tap to a full break.
+export const speedFor=power=>MIN_SPEED+(MAX_SPEED-MIN_SPEED)*Math.min(1,Math.max(0,power));
+export const powerFor=speed=>Math.min(1,Math.max(0,(speed-MIN_SPEED)/(MAX_SPEED-MIN_SPEED)));
+// The computer's shot choices were tuned on the old curve; this keeps the same cue speeds for it.
+export const tunedPower=p=>powerFor(320+2880*Math.min(1,Math.max(0,p))**1.6);
 
 // WPA rack: apex on the foot spot, 8 in the middle, one solid and one stripe in the back corners.
 export function rack(rand=Math.random){

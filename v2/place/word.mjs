@@ -28,6 +28,9 @@ export function tierFor(display,lang){return topicsData().tiers?.[lang]?.[displa
 // One day Arabic, the next English: 27 Nov 2026 is an Arabic day.
 // Our Word is English only (daily and challenge). Arabic support stays for old history records.
 export function dailyLang(){return 'en';}
+// Each English answer also has a short riddle: a fun clue, not too close and not too far.
+let riddles=null;
+export function riddleFor(display,lang){if(lang!=='en')return null;riddles??=JSON.parse(readFileSync(new URL('./word-lists/clues-en.json',import.meta.url),'utf8'));return riddles[String(display).toLowerCase()]??null;}
 export function topicFor(display,lang){const t=topicsData(),key=t[lang]?.[display];return key?{key,label:t.labels[lang][key]}:null;}
 
 let dictionaries=null;
@@ -177,7 +180,7 @@ function dailyView(d,who,now){
  const today=dayKey(now),current=d&&d.date===today?d:null,closed=d&&!['active'].includes(d.status)?d:null;
  const view={today,lang:dailyLang(today),nextAt:nextDayAt(now),current:null,last:null};
  if(current){const ended=current.status!=='active',mine=current.players[who];
-  view.current={id:current.id,date:current.date,lang:current.lang,length:letterCount(current.answer.word),level:current.answer.level??tierFor(current.answer.display,current.lang),topic:current.answer.topic?topicsData().labels[current.lang][current.answer.topic]:topicFor(current.answer.display,current.lang)?.label??null,startedBy:current.startedBy,status:current.status,revision:current.revision,winner:current.winner,
+  view.current={id:current.id,date:current.date,lang:current.lang,length:letterCount(current.answer.word),level:current.answer.level??tierFor(current.answer.display,current.lang),topic:current.answer.topic?topicsData().labels[current.lang][current.answer.topic]:topicFor(current.answer.display,current.lang)?.label??null,riddle:riddleFor(current.answer.display,current.lang),startedBy:current.startedBy,status:current.status,revision:current.revision,winner:current.winner,
    me:publicBoard(mine),rival:ended?publicBoard(current.players[other(who)]):{...rivalBoard(current.players[other(who)]),...(finished(mine)?{tries:current.players[other(who)].finishedAt?current.players[other(who)].guesses.length:null,solved:current.players[other(who)].finishedAt?current.players[other(who)].solved:null}:{})},
    answer:ended||finished(mine)?current.answer.display:null};}
  if(closed&&closed!==current)view.last={id:closed.id,date:closed.date,lang:closed.lang,status:closed.status,winner:closed.winner,answer:closed.answer.display,me:publicBoard(closed.players[who]),rival:publicBoard(closed.players[other(who)])};

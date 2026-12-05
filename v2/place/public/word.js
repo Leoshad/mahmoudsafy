@@ -99,6 +99,7 @@ function onKey(e){
 function cluePanel(root,m,lang,topic,label){
  const box=make('div',undefined,root,'word-clues');
  if(topic){const t=make('p',undefined,box,'word-topic');make('span',label||(lang==='ar'?'الموضوع':'Topic'),t,'word-clue-label');make('strong',topic,t);t.dir='auto';}
+ if(m.riddle){const r=make('p',undefined,box,'word-riddle');make('span','Riddle',r,'word-clue-label');make('em','“'+m.riddle+'”',r);}
  const hints=m.me.hints||[],max=data?.limits?.hints??2;
  if(hints.length){const row=make('div',undefined,box,'word-known');row.dir=lang==='ar'?'rtl':'ltr';row.setAttribute('aria-label','Letters you revealed');const at=new Map(hints.map(h=>[h.i,h.letter]));for(let i=0;i<m.length;i++)tile(row,at.get(i)||'',at.has(i)?'correct':null,'known');}
  const foot=make('div',undefined,box,'word-clue-row');

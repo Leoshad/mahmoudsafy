@@ -1,5 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {TABLE,rack,simulate,Shot,speedFor,aimGuide,placeable,GROUP} from '../public/billiards-physics.mjs';
+import {TABLE,rack,simulate,Shot,speedFor as linearSpeed,tunedPower,powerFor,aimGuide,placeable,GROUP} from '../public/billiards-physics.mjs';
+// physics checks keep the cue speeds they were written with (old power curve)
+const speedFor=p=>linearSpeed(tunedPower(p));
 import {billiardsChange,billiardsSnapshot,billiardsTick,billiardsDue,botShot} from '../billiards.mjs';
 import {crownSnapshot} from '../crown.mjs';
 import {attentionEvents} from '../push-events.mjs';
@@ -72,4 +74,11 @@ test('notifications: invite, your turn and result',()=>{
  const c=structuredClone(b);billiardsChange(c,'Safy','billiards.accept',{game:c.billiards.shared.id,revision:c.billiards.shared.revision},T);
  const d=structuredClone(c),g=d.billiards.shared;billiardsChange(d,'Mahmoud','billiards.shoot',{game:g.id,revision:g.revision,angle:Math.PI/2,power:.05,x:250,y:810},T);
  if(g.turn==='Safy')assert.ok(attentionEvents(c,d,'Mahmoud').some(e=>e.to==='Safy'&&/your turn in Billiards/.test(e.body)));
+});
+test('power is linear: every 1% adds the same force, and the computer keeps its old speeds',()=>{
+ const steps=[];for(let p=0;p<100;p++)steps.push(linearSpeed((p+1)/100)-linearSpeed(p/100));
+ for(const d of steps)assert.ok(Math.abs(d-steps[0])<1e-9);
+ assert.ok(linearSpeed(.2)>linearSpeed(.1)*1.4,'20% is clearly stronger than 10%');
+ assert.ok(Math.abs(powerFor(linearSpeed(.37))-.37)<1e-9);
+ assert.ok(Math.abs(linearSpeed(tunedPower(.5))-(320+2880*.5**1.6))<1e-6);
 });

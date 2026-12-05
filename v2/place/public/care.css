@@ -250,7 +250,7 @@
 #care .calm-appt-what{font-size:15px;color:#CFC6CD}
 #care .calm-appt-foot{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:#A89DA8;margin-top:2px}
 /* Sleep and period tiles */
-#care .calm-tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:-14px}
+#care .calm-tiles{display:grid;grid-template-columns:1fr;gap:12px;margin-bottom:-14px}
 #care .calm-tile{display:flex;flex-direction:column;justify-content:space-between;gap:10px;padding:14px;border-radius:20px;border:1px solid #2E2733;background:#1C1720;min-width:0}
 #care .calm-tile.sleep{background:linear-gradient(170deg,#1B2033 0%,#1C1720 85%);border-color:#2E3550}
 #care .calm-tile.period{background:linear-gradient(170deg,#2A1B24 0%,#1C1720 85%);border-color:#45303B}

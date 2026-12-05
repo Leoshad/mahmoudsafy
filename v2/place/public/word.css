@@ -160,3 +160,7 @@ body.word-locked{overflow:hidden}
 #our-place-trial .word-submit{min-height:44px;padding:9px 15px;border:0;border-radius:9px;background:linear-gradient(180deg,#e0c38f,#c9a465);color:#1d171d;font:inherit;font-size:13.2px;font-weight:800;box-shadow:0 4px 12px #c9a46533;opacity:.55;transition:opacity .2s,transform .15s}
 #our-place-trial .word-submit.ready{opacity:1}
 #our-place-trial .word-submit:active{transform:scale(.97)}
+
+/* riddle clue under the topic */
+#our-place-trial .word-riddle{display:flex;align-items:baseline;gap:10px;margin:0;line-height:1.35}
+#our-place-trial .word-riddle em{font-style:italic;color:#f1e2c2;font-size:15px}

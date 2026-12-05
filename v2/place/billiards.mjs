@@ -3,7 +3,7 @@
 import {randomUUID} from 'node:crypto';
 import {check,names} from './domain.mjs';
 import {recordCompetitiveResult} from './crown.mjs';
-import {TABLE,GROUP,rack,spotEight,placeable,simulate,speedFor,SPEED} from './public/billiards-physics.mjs';
+import {TABLE,GROUP,rack,spotEight,placeable,simulate,speedFor,SPEED,tunedPower} from './public/billiards-physics.mjs';
 
 const R=TABLE.radius,W=TABLE.width,H=TABLE.height;
 const opponent=(g,who)=>g.players.find(n=>n!==who);
@@ -86,7 +86,7 @@ function candidates(g,who,cue){
   const tx=px-t.x,ty=py-t.y,tl=Math.sqrt(tx*tx+ty*ty),gx=t.x-tx/tl*2*R,gy=t.y-ty/tl*2*R,cx=gx-cue.x,cy=gy-cue.y,cl=Math.sqrt(cx*cx+cy*cy);if(cl<1)continue;
   const cut=(cx*tx+cy*ty)/(cl*tl);if(cut<.3)continue;
   if(!clearPath(g.balls,cue.x,cue.y,gx,gy,[0,t.id])||!clearPath(g.balls,t.x,t.y,px,py,[0,t.id]))continue;
-  out.push({angle:Math.atan2(cy,cx),power:Math.min(.92,Math.max(.32,.26+(cl+tl)/2300+(1-cut)*.25)),score:cut*cut/(1+(cl+tl)/900),target:t.id});
+  out.push({angle:Math.atan2(cy,cx),power:tunedPower(Math.min(.92,Math.max(.32,.26+(cl+tl)/2300+(1-cut)*.25))),score:cut*cut/(1+(cl+tl)/900),target:t.id});
  }
  return {targets,list:out.sort((a,b)=>b.score-a.score)};
 }
@@ -104,7 +104,7 @@ export function botShot(g,rand=Math.random,who='Computer'){
  if(g.difficulty==='hard'&&list.length){// Test the best few lines and keep the one that pots cleanly.
   for(const c of list.slice(0,6)){const sp=speedFor(c.power),r=simulate(g.balls,{vx:Math.cos(c.angle)*sp,vy:Math.sin(c.angle)*sp});if(!r.sunk.includes(0)&&r.sunk.includes(c.target)){pick=c;break;}}
  }
- if(!pick){const t=targets.sort((a,b)=>(a.x-cue.x)**2+(a.y-cue.y)**2-((b.x-cue.x)**2+(b.y-cue.y)**2))[0]??g.balls.find(b=>!b.in&&b.id!==0);pick={angle:Math.atan2(t.y-cue.y,t.x-cue.x),power:.45};}
+ if(!pick){const t=targets.sort((a,b)=>(a.x-cue.x)**2+(a.y-cue.y)**2-((b.x-cue.x)**2+(b.y-cue.y)**2))[0]??g.balls.find(b=>!b.in&&b.id!==0);pick={angle:Math.atan2(t.y-cue.y,t.x-cue.x),power:tunedPower(.45)};}
  return {...place,angle:pick.angle+(rand()-.5)*2*error,power:pick.power,follow:g.difficulty==='easy'?0:.15,side:0};
 }
 
