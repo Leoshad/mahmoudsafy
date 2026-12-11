@@ -8,7 +8,7 @@ function notice(text){
  const chat=$('chat'),target=chat&&!chat.hidden?chat:document.querySelector('#app section:not([hidden])')||$('login');
  target?.append(n);n.classList.toggle('outside-chat',target!==chat);
  // Keep the visible line concise; the complete explanation remains accessible.
- const short=text.length>70?'Something went wrong. Please try again.':text;
+ const short=text.length>100?'Something went wrong. Please try again.':text;
  n.textContent=short;n.title=text;n.setAttribute('aria-label',text);n.classList.add('visible');
  noticeTimer=setTimeout(()=>{n.classList.remove('visible');clearTimer=setTimeout(()=>{n.textContent='';n.removeAttribute('aria-label');},180);},3000);
 }
