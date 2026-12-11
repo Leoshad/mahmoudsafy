@@ -59,7 +59,6 @@ import {ochoChange,ochoSnapshot,ochoTick,ochoDue} from './ocho.mjs';
 import {dominoChange,dominoSnapshot,dominoTick,dominoDue} from './domino.mjs';
 import {wordChange,wordSnapshot,wordTick,wordDue} from './word.mjs';
 import {saveWordWinCards} from './word-cards.mjs';
-import {unsendOnce} from './unsend-once.mjs';
 import {billiardsChange,billiardsSnapshot,billiardsTick,billiardsDue} from './billiards.mjs';
 import {resolveOrigin} from './config.mjs';
 
@@ -482,7 +481,6 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
   check(process.env.SUPABASE_PUBLISHABLE_KEY&&process.env.MAHMOUD_EMAIL&&process.env.SAFY_EMAIL,'Configure the V2 publishable key and both invited email addresses.',503);check(process.env.MAHMOUD_EMAIL.toLowerCase()!==process.env.SAFY_EMAIL.toLowerCase(),'Use two different invited accounts.',503);
   const store=new Store(join(dir,'our-place.sqlite'),{enforceLifetimeBudget:false});console.info(JSON.stringify(store.budgetReport()));carePaperTable(store);seedCare(store);seedCarePapers(store);try{const c=store.state().care??{};console.info(JSON.stringify({event:'care_counts',cases:(c.cases??[]).map(k=>k.id+'|'+(k.photos??[]).length),labs:(c.labs??[]).length,milestones:(c.milestones??[]).length,guide:(c.guide??[]).length,papers:(c.papers??[]).length,paperBlobs:store.db.prepare('SELECT COUNT(*) n FROM care_papers').get().n,paperTitles:(c.papers??[]).map(p=>p.date+'|'+p.title.length),meds:(c.meds??[]).length,appointments:(c.appointments??[]).length,entries:(c.entries??[]).length}));}catch{}const server=createApp({store,origin:resolveOrigin(),secret:process.env.SESSION_SECRET});server.listen(Number(process.env.PORT??3000),'0.0.0.0',()=>{console.log('Our Place server ready.');import('./compose-diagnostic.mjs').then(m=>m.diagnoseCompose(store)).catch(()=>console.error('Compose diagnostic unavailable.'));});
   if(process.env.YOUTUBE_API_KEY)youtubeService().resolve('M7lc1UVf-VE').then(()=>console.log('YouTube connection verified')).catch(()=>console.error('YouTube connection check failed; verify the configured key and API restrictions.'));
-  try{unsendOnce(store);}catch(e){console.error('unsend_once failed',e.message);}
   void verifyEchoModels();
   // Off-site copy to Google Drive. The upload now streams with back-pressure (it used to buffer the whole
   // file and OOM-kill the 512 MB instance). Each upload is the full archive and counts as outbound
