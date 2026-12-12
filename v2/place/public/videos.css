@@ -1,6 +1,8 @@
 .video-storage{width:min(430px,calc(100vw - 28px));max-height:80dvh;overflow:auto;background:#19171e;color:#eee;border:1px solid #ffffff29;border-radius:18px;padding:20px}.video-storage::backdrop{background:#08060cb8}.video-storage h3{margin-top:0}.video-storage>p{color:#cbbac6;font-size:13px}.video-storage-row{display:flex;align-items:center;gap:10px;padding:13px 0;border-bottom:1px solid #ffffff17}.video-storage-row>div{flex:1;min-width:0}.video-storage-row strong{display:block;font-size:13px;overflow-wrap:anywhere}.video-storage-row small{display:block;color:#ac9eab;margin-top:4px}.video-storage-row a{font-size:12px;color:#e3bdce}.video-storage-row button{font-size:12px}.video-storage>button{margin-top:15px}
 
-#our-place-trial .bubble.video-bubble{padding:4px;overflow:hidden}
+/* The video itself is clipped to rounded corners; the bubble isn't, so reactions under it show in full. */
+#our-place-trial .bubble.video-bubble{padding:4px;overflow:visible}
+#our-place-trial .video-bubble .chat-video{border-radius:14px;overflow:hidden}
 #our-place-trial .video-bubble>p:not([hidden]){margin:8px 10px;white-space:pre-wrap}
 .chat-video{position:relative;width:280px;max-width:100%;margin:0}
 #our-place-trial .bubble .video-preview{position:relative;display:grid;place-items:center;width:100%;min-height:120px;padding:0;margin:0;border:0;border-radius:inherit;overflow:hidden;background:#19161e;color:#fff;cursor:pointer}
