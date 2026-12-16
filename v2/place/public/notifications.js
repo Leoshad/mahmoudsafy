@@ -54,7 +54,11 @@ async function refresh(){
   status.textContent+=' '+(d.result==='shown'?'Last notification: this browser confirmed display. If it was silent, check notification sound and Do Not Disturb on this phone.':d.result==='foreground'?'Last notification was muted because Our Place was open on this device.':d.result==='display-failed'?'This browser could not display the last notification. Check this phone’s notification permissions.':d.result==='expired'?'The last notification reached this device too late. Check background activity and battery restrictions.':d.accepted?'Last notification was accepted for delivery, but this device has not confirmed display. Run Test notification, lock your phone, then return here to check.':'No delivery confirmation yet. Run Test notification and leave Our Place.');
  }
 }
-$('#notifications-open').onclick=()=>{dialog.showModal();refresh().catch(e=>status.textContent=e.message);};
+// Mahmoud only: the server answers /online-alert for him alone, so the row stays hidden for Safy.
+const alertRow=$('#online-alert-row'),alertBox=$('#online-alert');
+async function alertSync(){try{const c=await request('/online-alert');alertBox.checked=!!c.enabled;alertRow.hidden=false;}catch{alertRow.hidden=true;}}
+alertBox.onchange=async()=>{const want=alertBox.checked;alertBox.disabled=true;try{await request('/online-alert',{enabled:want});}catch(e){alertBox.checked=!want;status.textContent=e.message;}finally{alertBox.disabled=false;}};
+$('#notifications-open').onclick=()=>{dialog.showModal();alertSync();refresh().catch(e=>status.textContent=e.message);};
 $('#notifications-close').onclick=()=>dialog.close();
 enable.onclick=async()=>{
  if(busy||!who)return;busy=true;enable.disabled=true;const current=epoch;let stage='permission';

@@ -313,6 +313,7 @@ export function createApp({store,origin,secret,authFetch=fetch,ai=respond,courtA
         limit('files:'+who,60);const d=await body(req,15*1024*1024);const result=store.once(who,d.id,d,()=>filesAction(store,who,d));emit('files-changed',{revision:filesRevision(store)});return send(res,200,result);
       }
       if(path==='/api/notifications'&&req.method==='GET')return send(res,200,{who,publicKey:notifications.vapid.publicKey,visible:notifications.visible(who)});
+      if(path==='/api/notifications/online-alert'&&req.method==='GET'){check(who==='Mahmoud','Not found.',404);return send(res,200,{enabled:notifications.onlineAlert()});}
       if(path.startsWith('/api/notifications/')&&req.method==='POST'){
         const data=await body(req,path==='/api/notifications/seen'?32768:8000);
         if(path==='/api/notifications/seen'){notifications.seenInbox(who,data.ids);refresh(who);return send(res,200,{ok:true});}
@@ -322,6 +323,7 @@ export function createApp({store,origin,secret,authFetch=fetch,ai=respond,courtA
         else if(path.endsWith('/client-event')){limit('push-client-event:'+who,20,60000);notifications.clientEvent(who,data);}
         else if(path.endsWith('/subscribe')){limit('push:'+who,30);notifications.subscribe(who,req.sessionId,data);}
         else if(path.endsWith('/unsubscribe'))notifications.unsubscribe(who,data.endpoint);
+        else if(path.endsWith('/online-alert')){check(who==='Mahmoud','Not found.',404);notifications.onlineAlert(data.enabled);}
         else if(path.endsWith('/test')){limit('push-test:'+who,3,60000);notifications.test(who,req.sessionId,data.endpoint);}
         else if(path.endsWith('/receipt')){limit('push-receipt:'+who,60,60000);check(['shown','foreground','wrong-account','expired','display-failed'].includes(data.result)&&typeof data.tag==='string'&&/^[a-f0-9]{24}$/.test(data.tag),'Invalid notification receipt.');notifications.receipt(who,req.sessionId,data);console.info('Push device: result='+data.result+' tag='+data.tag);}
         else throw new Fault('Not found.',404);

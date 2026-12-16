@@ -34,10 +34,19 @@ export class PushNotifications{
  open(v){const b=Buffer.from(v,'base64'),d=createDecipheriv('aes-256-gcm',this.key,b.subarray(0,12));d.setAuthTag(b.subarray(-16));return JSON.parse(Buffer.concat([d.update(b.subarray(12,-16)),d.final()]).toString());}
  mark(key){return this.db.prepare('INSERT OR IGNORE INTO push_seen VALUES(?,?)').run(key,this.now()).changes>0;}
  visible(who){return !!this.db.prepare('SELECT 1 FROM push_presence p JOIN sessions s ON p.session=s.id WHERE p.owner=? AND p.visible=1 AND p.updated>? AND s.expires>?').get(who,this.now()-5000,this.now());}
+ // Mahmoud's own choice: a notification each time Safy opens Our Place. Only Mahmoud has this setting; it is off until he turns it on.
+ onlineAlert(value){
+  this.db.exec('CREATE TABLE IF NOT EXISTS online_alerts(owner TEXT PRIMARY KEY,enabled INTEGER NOT NULL)');
+  if(value!==undefined){check(typeof value==='boolean','Invalid choice.');this.db.prepare('INSERT INTO online_alerts VALUES(?,?) ON CONFLICT(owner) DO UPDATE SET enabled=excluded.enabled').run('Mahmoud',value?1:0);}
+  return !!this.db.prepare('SELECT enabled FROM online_alerts WHERE owner=?').get('Mahmoud')?.enabled;
+ }
  presence(who,sid,data){
   check(typeof data.client==='string'&&/^[\w-]{16,80}$/.test(data.client)&&typeof data.visible==='boolean','Invalid visibility update.');
   const sequence=data.sequence??0;check(Number.isSafeInteger(sequence)&&sequence>=0,'Invalid visibility sequence.');
+  // A fresh open, not a heartbeat or a quick close-and-reopen: none of Safy's devices reported in the last minute.
+  const opening=who==='Safy'&&data.visible&&!this.db.prepare('SELECT 1 FROM push_presence WHERE owner=? AND updated>?').get(who,this.now()-60000);
   const changed=this.db.prepare('INSERT INTO push_presence(client,owner,session,visible,updated,sequence) VALUES(?,?,?,?,?,?) ON CONFLICT(client) DO UPDATE SET owner=excluded.owner,session=excluded.session,visible=excluded.visible,updated=excluded.updated,sequence=excluded.sequence WHERE excluded.sequence>push_presence.sequence OR excluded.sequence=0 AND push_presence.sequence=0').run(data.client,who,sid,data.visible?1:0,this.now(),sequence).changes;
+  if(changed&&opening&&this.onlineAlert())this.enqueue({key:'online:Safy:'+this.now(),to:'Mahmoud',body:'Safy is online 💚',target:{tab:'chat'},kind:'activity'});
   // Foreground suppression is per login/device at send time, never account-wide.
  }
  registered(who,sid,endpoint){return typeof endpoint==='string'&&!!this.db.prepare('SELECT 1 FROM push_subscriptions WHERE id=? AND owner=? AND session=?').get(digest(endpoint),who,sid);}
