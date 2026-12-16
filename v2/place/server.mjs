@@ -226,12 +226,6 @@ export function createApp({store,origin,secret,authFetch=fetch,ai=respond,courtA
       limit('push-receipt-token:'+req.socket.remoteAddress,120,60000);
       const data=await body(req,3000);notifications.tokenReceipt(data.token,data.result,data.version);return send(res,200,{ok:true});
     }
-    // Mahmoud's Home Screen widget: only Safy's online state and last-seen time, at a secret path set in Render (never in the repo).
-    const widgetKey=process.env.WIDGET_SEEN_KEY;
-    if(widgetKey&&widgetKey.length>=32&&req.method==='GET'&&path==='/api/widget/'+widgetKey){
-      limit('widget-seen:'+req.socket.remoteAddress,60,60000);res.setHeader('Cache-Control','no-store');
-      const online=notifications.visible('Safy');return send(res,200,{online,lastSeen:online?Date.now():notifications.lastSeen('Safy'),serverNow:Date.now()});
-    }
     if(await accountHandler(req,res,path))return;
     if(path==='/api/health'){check(store.db.prepare('SELECT 1 FROM state WHERE id=1').get(),'Storage is unavailable.',503);return send(res,200,{ok:true,product:'Our Place',aiConfigured:!!process.env.OPENAI_API_KEY,youtubeConfigured:!!process.env.YOUTUBE_API_KEY});}
     if(path==='/api/login'&&req.method==='POST'){
