@@ -1,0 +1,42 @@
+/* Holiday dress (season.js). Decorations only: nothing here moves or hides app content. */
+
+/* Header colour */
+#our-place-trial.season-xmas>header{position:relative;background-image:var(--suede),linear-gradient(115deg,#12201b,#26151a 55%,#141217)}
+#our-place-trial.season-bday>header{position:relative;background-image:var(--suede),linear-gradient(115deg,#24141f,#33202d 55%,#1a1219)}
+
+/* Heart wrapper: the hat or crown moves together with the heart */
+#our-place-trial .brand .season-heart{position:relative;display:inline-flex;align-items:center;align-self:center;flex:none;margin-left:.14em;transform-origin:50% 60%;animation:brand-beat 8s ease-in-out 2.4s infinite}
+#our-place-trial .brand .season-heart>.brand-heart{margin-left:0;animation:none}
+#our-place-trial .brand .season-heart>.brand-heart.tapped{animation:none}
+#our-place-trial .brand .season-heart.pop{animation:brand-pop .5s ease-out,brand-beat 8s ease-in-out 3s infinite}
+#our-place-trial .season-hat,#our-place-trial .season-crown{position:absolute;pointer-events:none;filter:drop-shadow(0 1px 1.5px #0009)}
+#our-place-trial .season-hat{width:1.02em;left:-.06em;top:-.47em;transform:rotate(14deg);transform-origin:50% 86%}
+#our-place-trial .season-crown{width:.62em;left:.15em;top:-.38em;transform:rotate(-8deg);transform-origin:50% 100%}
+
+/* String of lights along the bottom edge of the header */
+#our-place-trial .season-lights{position:absolute;left:0;right:0;bottom:-8px;height:16px;z-index:21;pointer-events:none}
+#our-place-trial .season-lights svg{display:block;width:100%;height:100%}
+#our-place-trial .season-lights .bulb{animation:season-twinkle 1.6s ease-in-out infinite}
+@keyframes season-twinkle{0%,100%{opacity:1;filter:drop-shadow(0 0 3px currentColor)}50%{opacity:.32;filter:none}}
+
+/* Light snow that stays inside the header */
+#our-place-trial .season-header-snow{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none}
+
+/* Birthday line under "Our Place." */
+#our-place-trial .brand.season-has-wish{position:relative}
+#our-place-trial .season-wish{position:absolute;left:.08em;top:calc(100% - 1px);display:flex;align-items:center;gap:6px;white-space:nowrap;font:600 9px/1 system-ui,sans-serif;letter-spacing:2.2px;color:#e9c98f;pointer-events:none}
+#our-place-trial .season-wish svg{width:13px;height:13px;flex:none;margin-top:-2px;overflow:visible}
+#our-place-trial .season-wish .flame{transform-origin:12px 5px;animation:season-flame 1.4s ease-in-out infinite}
+@keyframes season-flame{0%,100%{transform:scale(1)}50%{transform:scale(.82,1.1)}}
+
+/* Chat card frame and holly */
+#our-place-trial.season-xmas #chat{border-color:#b8955a;box-shadow:0 0 18px #c8323a33,0 12px 36px #00000026}
+#our-place-trial.season-bday #chat{border-color:#c98aa8;box-shadow:0 0 20px #f3a6c633,0 12px 36px #00000026}
+#our-place-trial .season-holly{position:absolute;top:-11px;left:-7px;width:34px;z-index:4;transform:rotate(-20deg);pointer-events:none;filter:drop-shadow(0 1px 2px #0008)}
+
+/* One-off bursts (opening the app, tapping the heart) */
+.season-burst{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:2147481999}
+
+@media(prefers-reduced-motion:reduce){
+ #our-place-trial .brand .season-heart,#our-place-trial .brand .season-heart.pop,#our-place-trial .season-lights .bulb,#our-place-trial .season-wish .flame{animation:none}
+}

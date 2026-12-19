@@ -5,6 +5,7 @@ let last=0;const mine=new Set();
 function rain(from){
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
  from.classList.remove('tapped');void from.offsetWidth;from.classList.add('tapped');
+ window.OurSeason?.burst?.();
  if(reduce)return;
  const box=from.getBoundingClientRect(),layer=document.createElement('div');layer.className='heart-rain';layer.setAttribute('aria-hidden','true');document.body.append(layer);
  const W=innerWidth,H=innerHeight,count=W<500?16:22;let longest=0;
