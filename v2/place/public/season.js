@@ -88,12 +88,25 @@ function burst(){
   if(alive)requestAnimationFrame(tick);else{c.remove();if(burstCanvas===c)burstCanvas=null;}};
  requestAnimationFrame(tick);
 }
-// opening the app = the heart rain (hearts) plus the season shower; nothing is sent to the other phone
-function opening(){if(!active||document.hidden)return;const id='season-open-'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);if(window.OurHeartRain)window.OurHeartRain.receive({id});else burst();}
+// The automatic shower plays at most three times a day on each phone (Egypt time):
+// the first open from 6 am, from 12 noon and from 6 pm. Any other time only a tap on the heart starts it.
+function egyptParts(){try{const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:ZONE,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).map(x=>[x.type,x.value]));return {day:`${p.year}-${p.month}-${p.day}`,hour:+p.hour};}catch{return null;}}
+function slotKey(){const t=egyptParts();if(!t)return null;
+ if(t.hour>=18)return t.day+'-night';if(t.hour>=12)return t.day+'-noon';if(t.hour>=6)return t.day+'-morning';
+ const y=new Date(Date.parse(t.day+'T12:00:00Z')-864e5).toISOString().slice(0,10);return y+'-night';}
+const SEEN='ourPlaceSeasonShower';
+function scheduled(){
+ if(!active||document.hidden)return;const key=slotKey();if(!key)return;
+ let last='';try{last=localStorage.getItem(SEEN)||'';}catch{}
+ if(last===key)return;try{localStorage.setItem(SEEN,key);}catch{}
+ const id='season-open-'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+ if(window.OurHeartRain)window.OurHeartRain.receive({id});else burst();
+}
 
 window.OurSeason={burst,get active(){return active;}};
-function start(){apply(current());setInterval(()=>apply(current()),30000);}
+let ready=false;
+function start(){apply(current());setInterval(()=>{apply(current());if(ready)scheduled();},30000);}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
-window.addEventListener('our-place-ready',()=>setTimeout(opening,250));
-let hiddenAt=0;document.addEventListener('visibilitychange',()=>{if(document.hidden){hiddenAt=Date.now();return;}apply(current());if(hiddenAt&&Date.now()-hiddenAt>3*60*1000)setTimeout(opening,300);});
+window.addEventListener('our-place-ready',()=>{ready=true;setTimeout(scheduled,250);});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)return;apply(current());if(ready)setTimeout(scheduled,300);});
 })();
