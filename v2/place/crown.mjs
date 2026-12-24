@@ -28,3 +28,16 @@ export function recordCompetitiveResult(s,{game,title,matchId,participants,mode,
  if(holder!==c.holder){c.revision++;c.events.unshift({id:c.revision,holder,totals:{...c.totals},at:new Date(now).toISOString()});c.events=c.events.slice(0,30);}c.holder=holder;return true;
 }
 export function crownSnapshot(s,who){if(!players.includes(who))return null;updateCrown(s);const c=s.competition;const games={...c.games};if(!games.word)games.word={title:'Our Word',wins:empty()};if(!games.billiards)games.billiards={title:'Billiards',wins:empty()};return {mode:'shared',holder:c.holder,totals:{...c.totals},revision:c.revision,events:c.events,breakdown:Object.fromEntries(Object.entries(games).map(([k,g])=>[k,g.wins])),gameTitles:Object.fromEntries(Object.entries(games).map(([k,g])=>[k,g.title]))};}
+
+// Score history, one row per Riyadh day, rebuilt from the stored matches and always ending on the current totals.
+// Wins whose match was not kept (older trimmed history) are never guessed: days they could belong to are folded into `before`.
+const dayOf=at=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Riyadh',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(at));
+export function crownHistory(s,who){
+ if(!players.includes(who))return null;updateCrown(s);const c=s.competition;
+ const known=Object.values(c.results).filter(r=>players.includes(r.winner)&&Object.hasOwn(c.games,r.game)&&Number.isFinite(Date.parse(r.at))).map(r=>({game:r.game,winner:r.winner,time:Date.parse(r.at),day:dayOf(r.at)})).sort((a,b)=>a.time-b.time);
+ let folded='';for(const [key,g] of Object.entries(c.games)){const mine=known.filter(r=>r.game===key),missing=players.reduce((n,p)=>n+(g.wins[p]||0),0)-mine.length;if(missing>0){const until=mine[0]?.day??known.at(-1)?.day??'';if(until>folded)folded=until;}}
+ const shown=known.filter(r=>r.day>folded),running={...c.totals};for(const r of shown)running[r.winner]--;
+ const before=running.Mahmoud||running.Safy?{totals:{...running},day:folded||null}:null,days=[];let holder=leader(running);
+ for(const r of shown){let d=days.at(-1);if(d?.day!==r.day){d={day:r.day,wins:empty(),games:{},totals:null,crown:null};days.push(d);}d.wins[r.winner]++;(d.games[r.game]??=empty())[r.winner]++;running[r.winner]++;const now=leader(running)??holder;if(holder&&now!==holder)d.crown=now;holder=now;d.totals={...running};}
+ return {totals:{...c.totals},before,days,gameTitles:Object.fromEntries(Object.entries(c.games).map(([k,g])=>[k,g.title]))};
+}
