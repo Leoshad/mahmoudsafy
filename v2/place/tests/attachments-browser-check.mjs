@@ -19,6 +19,10 @@ try{
  await sender.type('#compose','Our photos');await sender.click('#send');await receiver.waitForSelector('.chat-photo-grid img');assert.equal(await receiver.$$eval('.chat-photo-grid img',ns=>ns.length),3);
  await receiver.screenshot({path:'/tmp/our-place-before-open.png'});
  for(let i=0;i<3;i++){await receiver.tap('.chat-photo-grid img:nth-child('+(i+1)+')');await receiver.waitForSelector('dialog[open] img');await receiver.click('.photo-lightbox button');await receiver.waitForFunction(()=>!document.querySelector('.photo-lightbox'));}
+ await receiver.tap('.chat-photo-grid img:nth-child(1)');await receiver.waitForSelector('dialog[open] .photo-count');
+ const counter=()=>receiver.$eval('.photo-count',n=>n.textContent),swipe=async(from,to)=>{await receiver.touchscreen.touchStart(from,400);for(let i=1;i<=6;i++)await receiver.touchscreen.touchMove(from+(to-from)*i/6,400);await receiver.touchscreen.touchEnd();await new Promise(r=>setTimeout(r,400));};
+ assert.equal(await counter(),'1 / 3');await swipe(320,80);assert.equal(await counter(),'2 / 3');await swipe(320,80);await swipe(320,80);assert.equal(await counter(),'3 / 3','stops at the last photo');await swipe(80,320);assert.equal(await counter(),'2 / 3');
+ await receiver.click('.photo-lightbox button');await receiver.waitForFunction(()=>!document.querySelector('.photo-lightbox'));
  await receiver.screenshot({path:'/tmp/our-place-album.png'});
  await (await sender.$('input[accept=".pdf,application/pdf"]')).uploadFile(join(directory,'our-plan.pdf'));
  await sender.waitForFunction(()=>document.querySelector('#attachment').textContent.includes('our-plan.pdf')&&!document.querySelector('#send').disabled);await sender.click('#send');await receiver.waitForSelector('.chat-document');await receiver.waitForFunction(()=>document.querySelector('.chat-document strong').textContent==='our-plan.pdf');
