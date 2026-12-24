@@ -1,13 +1,14 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {randomUUID} from 'node:crypto';
 import {createApp} from '../server.mjs';import {Store} from '../store.mjs';import {foreverChange,foreverSnapshot,validDay} from '../forever.mjs';import {attentionEvents} from '../push-events.mjs';
 const names={mahmoud:'mahmoud@example.test',safy:'safy@example.test'};
-process.env.MAHMOUD_EMAIL??=names.mahmoud;process.env.SAFY_EMAIL??=names.safy;
+// The build machine holds the real addresses; these tests must never use them.
+process.env.MAHMOUD_EMAIL=names.mahmoud;process.env.SAFY_EMAIL=names.safy;
 const authFetch=async(url,opts)=>{const name=String(url).includes('/token?')?JSON.parse(opts.body).email.split('@')[0]:opts.headers.Authorization.split(' ')[1],user={id:name+'-uid',email:name+'@example.test',email_confirmed_at:'2026-01-01'};return Response.json(String(url).includes('/token?')?{user,access_token:name,refresh_token:name,expires_in:3600}:user);};
 async function app(){
  const store=new Store(':memory:'),server=createApp({store,origin:'http://localhost',secret:'test secret with over thirty characters',testing:true,authFetch,pushSend:async()=>({})});
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port,cookies={};
  const call=(who,path,body)=>fetch(base+path,{method:body?'POST':'GET',headers:{Origin:'http://localhost',Cookie:cookies[who]||'','Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
- for(const who of ['mahmoud','safy']){const r=await call(who,'/api/login',{email:names[who],password:'test-password'});assert.equal(r.status,200);cookies[who]=r.headers.get('set-cookie').split(';')[0];}
+ for(const who of ['mahmoud','safy']){const r=await call(who,'/api/login',{email:names[who],password:'test-password'});if(r.status!==200){server.closeAllConnections();server.close();store.close();}assert.equal(r.status,200);cookies[who]=r.headers.get('set-cookie').split(';')[0];}
  const state=async who=>(await call(who,'/api/state')).json(),cmd=async(who,type,data={})=>{const r=await call(who,'/api/command',{id:randomUUID(),type,data});return {status:r.status,...await r.json()};};
  return {store,server,call,state,cmd,close:async()=>{server.closeAllConnections();await new Promise(r=>server.close(r));store.close();}};
 }
