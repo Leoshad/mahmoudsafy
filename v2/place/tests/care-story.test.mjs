@@ -75,7 +75,7 @@ test('seed lab updates fix a range once, and ferritin with low saturation gets a
  const raw=Buffer.from(JSON.stringify({updates:{labs:[{matchTest:'vitamin d (25-oh)',matchDate:'2026-11-10',lo:30,hi:100}]}})).toString('base64');
  assert.equal(seed(s,raw,now).added,1);assert.equal(seed(s,raw,now).added,0);
  const v=s.care.labs.find(l=>l.test.startsWith('Vitamin'));assert.equal(v.lo,30);assert.equal(v.hi,100);assert.equal(v.history.length,1);assert.equal(v.history[0].lo,20);
- const fer=snap(s,'Safy',now).labs.find(t=>t.key==='ferritin');assert.equal(fer.status,'in');assert.deepEqual(fer.caution,{satValue:'12',satDate:'2026-11-11'});
+ const fer=snap(s,'Safy',now).labs.find(t=>t.key==='ferritin');assert.equal(fer.status,'in');assert.deepEqual(fer.caution,{low:30});
 });
 
 test('a case comes in through the seed, updates in place, keeps its photos, and reaches both views', async () => {

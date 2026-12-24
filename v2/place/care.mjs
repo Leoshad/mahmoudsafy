@@ -223,21 +223,31 @@ export function labTrend(latest,previous){
  if(unitKey(latest.unit)!==unitKey(previous.unit))return {status:st,trend:'incompatible'};
  if(!num(latest.value)||!num(previous.value))return {status:st,trend:latest.valueText?.toLowerCase()===previous.valueText?.toLowerCase()?'same':'incompatible'};
  if(latest.value===previous.value)return {status:st,trend:'same'};
- const up=latest.value>previous.value,d1=distance(latest.value,lo,hi),d0=distance(previous.value,lo,hi);
- if(d1===0&&d0===0)return {status:st,trend:up?'up':'down'};
+ const up=latest.value>previous.value,plain={status:st,trend:up?'up':'down'};if(lo===null&&hi===null)return plain;
+ const own=(previous.lo??null)!==null||(previous.hi??null)!==null,side=own?status(previous.value,previous.lo??null,previous.hi??null):status(previous.value,lo,hi),d1=distance(latest.value,lo,hi),d0=distance(previous.value,lo,hi);
+ // Now in range: an improvement only if it was outside its own sheet's range and moved the right way.
+ if(d1===0)return side==='below'&&up||side==='above'&&!up?{status:st,trend:'better',direction:up?'up':'down'}:plain;
+ // Now outside, normal on its own sheet before, yet closer by today's range: the range changed, so no judgment.
+ if(own&&side==='in'&&d1<d0)return plain;
  return {status:st,trend:d1<d0?'better':'away',direction:up?'up':'down'};
 }
 const outside=t=>['below','above','differs'].includes(t.status);
+// Ferritin can sit inside a lab's printed range and still mean low iron stores: under 30 on its own,
+// or under 100 with a transferrin saturation under 20% from about the same time.
+function ferritinCaution(l,care){
+ if(labKey(l.test)!=='ferritin'||!num(l.value)||resultStatus(l)!=='in')return null;
+ if(l.value<30&&['ng/ml','ug/l','µg/l','μg/l'].includes(unitKey(l.unit)))return {low:30};
+ if(l.value>=100)return null;
+ const sat=care.labs.filter(x=>x.verified&&labKey(x.test)==='transferrin saturation'&&num(x.value)&&Date.parse(l.date)-Date.parse(x.date)<=31*DAY&&Date.parse(x.date)-Date.parse(l.date)<=3*DAY).sort((a,b)=>Math.abs(Date.parse(a.date)-Date.parse(l.date))-Math.abs(Date.parse(b.date)-Date.parse(l.date)))[0];
+ return sat&&sat.value<20?{satValue:sat.valueText,satDate:sat.date}:null;
+}
 function labsView(care){
  const groups=new Map();for(const l of care.labs){const k=labKey(l.test);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(l);}
  const tests=[];for(const [key,list] of groups){
   const all=[...list].sort((a,b)=>b.date.localeCompare(a.date)),verified=all.filter(l=>l.verified),latest=verified[0]??null,previous=verified[1]??null;
-  tests.push({key,test:(latest??all[0]).test,group:(latest??all[0]).group,latest,previous,unverified:all.filter(l=>!l.verified).length,readings:all.map(({id,value,valueText,unit,lo,hi,rangeText,flag,date,source,verified,revision,enteredBy,history})=>({id,value,valueText,unit,lo,hi,rangeText,flag,date,source,verified,revision,enteredBy,edits:(history??[]).length})),...(latest?labTrend(latest,previous):{status:null,trend:null})});
+  const checked=verified;
+  tests.push({key,test:(latest??all[0]).test,group:(latest??all[0]).group,latest,previous,unverified:all.filter(l=>!l.verified).length,readings:all.map(l=>{const {id,value,valueText,unit,lo,hi,rangeText,flag,date,source,verified,revision,enteredBy,history}=l,k=checked.indexOf(l),caution=verified?ferritinCaution(l,care):null;return {id,value,valueText,unit,lo,hi,rangeText,flag,date,source,verified,revision,enteredBy,edits:(history??[]).length,...(k>=0?{...labTrend(l,checked[k+1]??null),before:checked[k+1]?.id??null}:{}),...(caution?{caution}:{})};}),...(latest?labTrend(latest,previous):{status:null,trend:null}),...(latest&&ferritinCaution(latest,care)?{caution:ferritinCaution(latest,care)}:{})});
  }
- // Ferritin inside the lab's range can still mean low iron when transferrin saturation is under 20% (ferritin under 100 with low saturation).
- const fer=tests.find(t=>t.key==='ferritin'),sat=tests.find(t=>t.key==='transferrin saturation');
- if(fer?.latest&&sat?.latest&&fer.status==='in'&&num(fer.latest.value)&&fer.latest.value<100&&num(sat.latest.value)&&sat.latest.value<20&&Math.abs(Date.parse(fer.latest.date)-Date.parse(sat.latest.date))<=31*86400000)
-  fer.caution={satValue:sat.latest.valueText,satDate:sat.latest.date};
  return tests.sort((a,b)=>a.group.localeCompare(b.group)||a.test.localeCompare(b.test));
 }
 function sleepHours(entries,day,zone,now){const a=dayStart(day,zone),b=dayStart(addDays(day,1),zone);let ms=0,logged=false;for(const e of entries)if(e.kind==='sleep'){const s=e.data.start,t=e.data.end??Math.min(now,b);const overlap=Math.min(t,b)-Math.max(s,a);if(overlap>0){ms+=overlap;logged=true;}}return logged?Math.round(ms/360000)/10:null;}
@@ -300,7 +310,7 @@ export function careExport(s,who){
 }
 
 // Import a private seed (labs and story steps) supplied by the host. Same rules as the in-app import.
-export function careSeedFromEnv(s,raw,now=Date.now()){seeding=true;try{const r=seedFromEnv(s,raw,now);if(r.added>0)pushNote(s,{what:'updates'},now);return r;}finally{seeding=false;}}
+export function careSeedFromEnv(s,raw,now=Date.now()){seeding=true;try{const r=seedFromEnv(s,raw,now);if(r.added>0)pushNote(s,{what:r.newest?'newest':'updates'},now);return r;}finally{seeding=false;}}
 function seedFromEnv(s,raw,now){
  const buf=Buffer.from(raw.trim(),'base64');const data=JSON.parse((buf[0]===0x1f&&buf[1]===0x8b?gunzipSync(buf):buf).toString('utf8'));let added=0,skipped=0;
  const before=JSON.stringify([s.care?.labs?.length??0,s.care?.milestones?.length??0,s.care?.guide?.length??0]);
@@ -315,7 +325,8 @@ function seedFromEnv(s,raw,now){
  for(const m of data.meds??[]){if((s.care?.meds??[]).some(x=>x.name.toLowerCase()===String(m.name).toLowerCase())){skipped++;continue;}try{careChange(s,'Mahmoud','care.med.save',m,now);added++;}catch{refused++;}}
  for(const a of data.appointments??[]){if((s.care?.appointments??[]).some(x=>x.date===a.date&&x.title===a.title)){skipped++;continue;}try{careChange(s,'Mahmoud','care.appt.save',a,now);added++;}catch{refused++;}}
  if((data.guide??[]).length){const r=careChange(s,'Mahmoud','care.guide.import',{guide:data.guide},now);added+=r.added;skipped+=r.skipped;}
- return {added,skipped,...(refused?{refused}:{}),changed:added>0};
+ const newest=(data.labs??[]).some(l=>{const n=(s.care?.labs??[]).find(x=>x.enteredAt===now&&labKey(x.test)===labKey(String(l?.test??''))&&x.date===l?.date);return n&&!s.care.labs.some(x=>x.date>n.date&&x.enteredAt!==now);});
+ return {added,skipped,...(refused?{refused}:{}),...(newest?{newest}:{}),changed:added>0};
 }
 
 // Tell Safy when Mahmoud logs something about her. Quick entries are merged into one message,
@@ -342,6 +353,7 @@ function noteBody(items,zone){
  if(items.length===1){const i=items[0];
   if(i.what==='sleep'){const h=Math.round((i.end-i.start)/360000)/10;return 'Mahmoud logged your sleep: '+clock(i.start,zone)+' → '+clock(i.end,zone)+' ('+h+' h).';}
   if(i.logged)return 'Mahmoud logged '+i.what+'.';
+  if(i.what==='newest')return 'Your newest lab results are in Health.';
   if(i.what==='updates')return 'Mahmoud updated your health page.';
   return 'Mahmoud added '+i.what+' to your health page.';}
  const count=items.reduce((a,i)=>a+(i.count??1),0);return 'Mahmoud added '+count+' things to your health page.';
