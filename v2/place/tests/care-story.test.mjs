@@ -36,7 +36,7 @@ test('doctor file lists labs, history and medicines and keeps private notes out 
  const h=careDocumentHTML(v(s,'Mahmoud',now),{who:'Mahmoud',now});
  for(const x of ['10.50','7.80','Biopsy &lt;b&gt;','historical document','Iron','belly pain 3/5','Below range'.slice(0,0)])assert.ok(h.includes(x),x);
  assert.ok(!h.includes('secret thing'));assert.ok(!h.includes('<script'));
- assert.ok(careDocumentHTML(v(s,'Safy',now),{who:'Safy',now}).includes('secret thing'));});
+ assert.ok(!careDocumentHTML(v(s,'Safy',now),{who:'Safy',now}).includes('secret thing'),'“Only me” stays off paper, whoever downloads it');});
 test('guide notes import once, show in the snapshot and the doctor file',()=>{const s=initial();
  const g={guide:[{kind:'ask',title:'Ask about IV iron',body:'Because.',action:'Ask the doctor.',url:'https://example.org/a'},{kind:'remember',title:'Recheck',body:'Every 3 months.'}]};
  assert.equal(c(s,'Mahmoud','care.guide.import',g,now).added,2);assert.equal(c(s,'Mahmoud','care.guide.import',g,now).skipped,2);

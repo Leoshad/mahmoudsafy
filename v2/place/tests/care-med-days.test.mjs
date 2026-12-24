@@ -7,10 +7,14 @@ const at=iso=>Date.parse(iso);
 
 test('every other day counts from the last dose and notifies at the chosen time',()=>{
  const s=fresh();
- const {id}=careChange(s,'Mahmoud','care.med.save',{name:'Ferroduonal',schedule:'alternate',until:'2026-12-18',notifyAt:'15:00',notes:'2 hours after lunch'},at('2026-11-28T08:00:00Z'));
- // No dose yet and no start date: nothing is due and nothing is sent.
- assert.equal(careReminders(s,at('2026-11-28T14:00:00Z')).filter(r=>r.key.startsWith('care:med')).length,0);
+ const med={name:'Ferroduonal',schedule:'alternate',until:'2026-12-18',notifyAt:'15:00',notes:'2 hours after lunch'};
+ // A notification with no first day could never be sent, so it is refused instead of failing silently.
+ assert.throws(()=>careChange(s,'Mahmoud','care.med.save',med,at('2026-11-28T08:00:00Z')),/first dose/);
+ const {id}=careChange(s,'Mahmoud','care.med.save',{...med,startedOn:'2026-11-28'},at('2026-11-28T08:00:00Z'));
+ assert.equal(careReminders(s,at('2026-11-28T14:00:00Z')).filter(r=>r.key.startsWith('care:med')).length,1);
  careChange(s,'Safy','care.entry.add',{kind:'dose',occurredAt:at('2026-11-28T14:30:00Z'),data:{med:id,status:'taken'}},at('2026-11-28T14:30:00Z'));
+ assert.equal(careReminders(s,at('2026-11-28T15:00:00Z')).length,0,'nothing more once it is taken');
+ assert.equal(careSnapshot(s,'Safy',at('2026-11-28T15:00:00Z')).meds[0].doneToday,true);
  const day=iso=>careSnapshot(s,'Safy',at(iso)).meds[0];
  assert.equal(day('2026-11-29T10:00:00Z').scheduledToday,false);
  assert.equal(day('2026-11-30T10:00:00Z').scheduledToday,true);
@@ -22,11 +26,12 @@ test('every other day counts from the last dose and notifies at the chosen time'
  assert.equal(day('2026-12-20T10:00:00Z').active,false);
 });
 
-test('a missed day keeps the medicine due',()=>{
+test('an unlogged day never makes an every-other-day medicine daily',()=>{
  const s=fresh();
  const {id}=careChange(s,'Mahmoud','care.med.save',{name:'Iron',schedule:'alternate',startedOn:'2026-11-20'},at('2026-11-20T08:00:00Z'));
  assert.equal(careSnapshot(s,'Safy',at('2026-11-24T10:00:00Z')).meds[0].scheduledToday,true);
- assert.equal(careSnapshot(s,'Safy',at('2026-11-23T10:00:00Z')).meds[0].scheduledToday,true);
+ assert.equal(careSnapshot(s,'Safy',at('2026-11-23T10:00:00Z')).meds[0].scheduledToday,false);
+ assert.equal(careSnapshot(s,'Safy',at('2026-11-23T10:00:00Z')).meds[0].nextDay,'2026-11-24');
  assert.equal(careSnapshot(s,'Safy',at('2026-11-21T10:00:00Z')).meds[0].scheduledToday,false);
 });
 

@@ -61,9 +61,9 @@ function entryData(kind,d,ctx){
   const med=care.meds.find(m=>m.id===d.med);check(med,'Medicine not found.',404);check(['taken','skipped'].includes(d.status),'Choose taken or skipped.');
   let slot=d.slot===undefined||d.slot===null||d.slot===''?null:d.slot;
   if(med.schedule!=='as-needed'&&med.times.length)check(isTime(slot)&&med.times.includes(slot),'Choose one of this medicine’s times.');
-  else if(med.schedule==='weekly'&&!med.times.length){check(slot===null||slot==='any','Choose a valid dose.');slot='any';}
+  else if(['weekly','alternate'].includes(med.schedule)&&!med.times.length){check(slot===null||slot==='any','Choose a valid dose.');slot='any';}
   else check(slot===null||(isTime(slot)&&med.times.includes(slot)),'Choose one of this medicine’s times.');
-  if(slot){const day=localDay(occurredAt,zone);check(!care.entries.some(e=>visible(e,who)&&e.kind==='dose'&&e.id!==id&&e.data.med===med.id&&e.data.slot===slot&&localDay(e.occurredAt,zone)===day),'This dose is already logged for that day.',409);}
+  if(slot){const day=localDay(occurredAt,zone);check(!care.entries.some(e=>visible(e,who)&&e.kind==='dose'&&e.id!==id&&e.data.med===med.id&&(e.data.slot??'any')===slot&&localDay(e.occurredAt,zone)===day),'This dose is already logged for that day.',409);}
   return {med:med.id,status:d.status,slot};
  }
  if(kind==='note'){const t=text(d.text,1000,'the note');check(t,'Write the note first.');const out={text:t};if(d.todo===true){out.todo=true;out.done=d.done===true;}return out;}
@@ -73,16 +73,28 @@ function entryData(kind,d,ctx){
 function readEntry(care,who,id){const e=care.entries.find(x=>x.id===id);check(e&&visible(e,who),'Entry not found.',404);return e;}
 function canEdit(e,who){return e.loggedBy===who||who==='Safy';}
 
-function labData(d){
+// Reads a printed number. "250,000" is a thousands separator, "10,4" a decimal comma; Arabic digits work too.
+// Anything else ("Negative", "<0.5", "1.2 x 10^3") is not a plain number and returns null.
+export function printedNumber(v){
+ let t=String(v??'').trim().replace(/[٠-٩]/g,c=>c.charCodeAt(0)-0x660).replace(/[۰-۹]/g,c=>c.charCodeAt(0)-0x6f0).replace(/٫/g,'.').replace(/[٬،]/g,',');
+ if(/^[-+]?[1-9]\d{0,2}(\s\d{3})+(\.\d+)?$/.test(t))t=t.replace(/\s/g,'');
+ if(/^[-+]?[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/.test(t))t=t.replace(/,/g,'');else if(/^[-+]?\d+,\d+$/.test(t))t=t.replace(',','.');
+ return /^[-+]?(\d+\.?\d*|\.\d+)$/.test(t)?Number(t):null;
+}
+function labData(d,today){
  const test=text(d.test,60,'the test name');check(test,'Name the test.');
- check(num(d.value),'Enter the number exactly as printed.');
+ const valueText=text(d.valueText,30,'the value')||(num(d.value)?String(d.value):''),printed=printedNumber(valueText);
+ check(valueText,'Enter the result exactly as printed.');
+ check(num(d.value)?printed===d.value||!text(d.valueText,30,'the value'):d.value===null||d.value===undefined?printed===null:false,'The number does not match what is written. Check the result.');
+ const value=num(d.value)?d.value:null;
  const unit=text(d.unit,20,'the unit'),rangeText=text(d.rangeText,60,'the range'),group=text(d.group,40,'the group')||'Other',source=text(d.source,120,'the source');
  const lo=d.lo===null||d.lo===undefined?null:d.lo,hi=d.hi===null||d.hi===undefined?null:d.hi;
  check((lo===null||num(lo))&&(hi===null||num(hi))&&(lo===null||hi===null||lo<hi),'Check the normal range.');
  check([undefined,null,'','H','L'].includes(d.flag),'Flag must be H, L or empty, as printed.');
- check(isDay(d.date)&&d.date>='1990-01-01','Choose the result date.');
- return {test,value:d.value,valueText:text(d.valueText,30,'the value')||String(d.value),unit,lo,hi,rangeText,flag:d.flag||'',date:d.date,group,source,verified:d.verified===true};
+ check(isDay(d.date)&&d.date>='1990-01-01','Choose the result date.');check(d.date<=today,'The result date is in the future. Check it.');
+ return {test,value,valueText,unit,lo,hi,rangeText,flag:d.flag||'',date:d.date,group,source,verified:d.verified===true};
 }
+export const labsToRecheck=care=>(care?.labs??[]).filter(l=>printedNumber(l.valueText)!==l.value).length;
 function medData(d){
  const name=text(d.name,80,'the medicine name');check(name,'Name the medicine.');
  check(SCHEDULES.includes(d.schedule),'Choose how often.');
@@ -91,6 +103,7 @@ function medData(d){
  check(d.schedule!=='weekly'||(Number.isInteger(d.weekday)&&d.weekday>=0&&d.weekday<=6),'Choose the day of the week.');
  check(d.startedOn===undefined||d.startedOn===''||isDay(d.startedOn),'Choose a valid start date.');
  check(d.until===undefined||d.until===null||d.until===''||isDay(d.until),'Choose a valid end date.');check(!d.until||!d.startedOn||d.until>=d.startedOn,'The end date is before the start.');
+ check(!d.notifyAt||d.schedule!=='as-needed','An “as needed” medicine has no fixed days to notify about. Clear the notification time.');
  check(d.notifyAt===undefined||d.notifyAt===null||d.notifyAt===''||isTime(d.notifyAt),'Choose a valid notification time.');
  return {until:d.until||'',notifyAt:d.notifyAt||'',name,dose:text(d.dose,60,'the dose'),schedule:d.schedule,times:[...times].sort(),weekday:d.schedule==='weekly'?d.weekday:null,notes:text(d.notes,300,'the notes'),startedOn:d.startedOn||'',source:text(d.source,120,'the source')};
 }
@@ -100,7 +113,7 @@ function guideData(d){d=d&&typeof d==='object'?d:{};check(GUIDE_KINDS.includes(d
 function apptData(d){d=d&&typeof d==='object'?d:{};check(isDay(d.date)&&d.date>='2000-01-01','Choose the date.');check(d.time===undefined||d.time===null||d.time===''||isTime(d.time),'Choose a valid time.');check(APPT_KINDS.includes(d.kind),'Choose what the visit is for.');
  const title=text(d.title,80,'the title');check(title,'Write what the visit is.');return {date:d.date,time:d.time||'',kind:d.kind,title,doctor:text(d.doctor,80,'the doctor'),place:text(d.place,80,'the place'),note:text(d.note,300,'the note'),remind:d.remind!==false,...notifyOn(d)};}
 function notifyOn(d){const on=d.notifyOn||'',at=d.notifyAt||'';check(!on||isDay(on),'Choose a valid notification day.');check(!at||isTime(at),'Choose a valid notification time.');check(!on===!at,'Choose both the day and the time of the notification.');check(!on||on<=d.date,'The notification must be on or before the visit day.');return {notifyOn:on,notifyAt:at};}
-function paperData(d){d=d&&typeof d==='object'?d:{};check(isStoryDate(d.date),'Choose the paper’s date (a year is enough).');check(PAPER_KINDS.includes(d.kind),'Choose what the paper is.');const title=text(d.title,80,'the title');check(title,'Write a short title.');return {date:d.date,kind:d.kind,title,note:text(d.note,300,'the note')};}
+function paperData(d,today){d=d&&typeof d==='object'?d:{};check(isStoryDate(d.date),'Choose the paper’s date (a year is enough).');check(d.date<=today.slice(0,d.date.length),'The paper’s date is in the future. Check it.');check(PAPER_KINDS.includes(d.kind),'Choose what the paper is.');const title=text(d.title,80,'the title');check(title,'Write a short title.');return {date:d.date,kind:d.kind,title,note:text(d.note,300,'the note')};}
 function milestoneData(d){
  d=d&&typeof d==='object'?d:{};check(isStoryDate(d.date),'Choose the date (a year is enough).');check(STORY_KINDS.includes(d.kind),'Choose what it is about.');
  const title=text(d.title,80,'the title');check(title,'Write a short title.');
@@ -126,28 +139,29 @@ export function careChange(s,who,type,d={},now=Date.now()){
   const e=readEntry(care,who,d.id);check(canEdit(e,who),'Only Safy or the person who logged this can delete it.',403);check(e.revision===d.revision,'This entry changed. Reopen it first.',409);care.entries=care.entries.filter(x=>x.id!==e.id);
  }else if(type==='care.lab.save'){
   const old=d.id?care.labs.find(l=>l.id===d.id):null;check(!d.id||old,'Result not found.',404);if(old)check(old.revision===d.revision,'This result changed. Reopen it to edit.',409);check(old||care.labs.length<LIMITS.labs,'Too many results.');
-  const data=labData(d);check(!care.labs.some(l=>l.id!==old?.id&&labKey(l.test)===labKey(data.test)&&l.date===data.date),'This test already has a result on that date.',409);
+  const data=labData(d,localDay(now,zone));check(!old||!num(old.value)||data.value!==null||!/^\s*[-+]?[.,٫،]?[\d٠-٩۰-۹]/.test(data.valueText),'Write the number alone in the result, e.g. '+(old?.value??'11.2')+'. H or L goes in the flag.');check(!care.labs.some(l=>l.id!==old?.id&&labKey(l.test)===labKey(data.test)&&l.date===data.date),'This test already has a result on that date.',409);
   const history=old?[...(old.history??[]),{value:old.value,valueText:old.valueText,unit:old.unit,lo:old.lo,hi:old.hi,rangeText:old.rangeText,flag:old.flag,date:old.date,source:old.source,verified:old.verified,editedBy:who,editedAt:now}].slice(-LIMITS.history):[];
   const lab={id:old?.id??randomUUID(),...data,enteredBy:old?.enteredBy??who,enteredAt:old?.enteredAt??now,revision:(old?.revision??0)+1,editedBy:old?who:null,history};
   if(old)care.labs[care.labs.indexOf(old)]=lab;else care.labs.push(lab);result={ok:true,id:lab.id};
  }else if(type==='care.labs.import'){
   check(Array.isArray(d.labs)&&d.labs.length>0&&d.labs.length<=LIMITS.import,'Import between 1 and '+LIMITS.import+' results.');check(care.labs.length+d.labs.length<=LIMITS.labs,'Too many results.');
-  const rows=d.labs.map(labData),seen=new Set(care.labs.map(l=>labKey(l.test)+'|'+l.date));let added=0,skipped=0;
-  for(const r of rows){const k=labKey(r.test)+'|'+r.date;if(seen.has(k)){skipped++;continue;}seen.add(k);care.labs.push({id:randomUUID(),...r,enteredBy:who,enteredAt:now,revision:1,editedBy:null,history:[]});added++;}
+  const today=localDay(now,zone),seen=new Set(care.labs.map(l=>labKey(l.test)+'|'+l.date)),keyOf=l=>labKey(String(l?.test??''))+'|'+l?.date;let added=0,skipped=0;
+  const fresh=d.labs.filter(l=>!seen.has(keyOf(l)));skipped=d.labs.length-fresh.length;const rows=fresh.map(l=>{try{return labData(l&&typeof l==='object'?l:{},today);}catch(e){check(false,String(l?.test??'A result').slice(0,60)+': '+e.message);}});
+  for(const r of rows){const k=keyOf(r);if(seen.has(k)){skipped++;continue;}seen.add(k);care.labs.push({id:randomUUID(),...r,enteredBy:who,enteredAt:now,revision:1,editedBy:null,history:[]});added++;}
   result={ok:true,added,skipped};
  }else if(type==='care.lab.delete'){
   const old=care.labs.find(l=>l.id===d.id);check(old,'Result not found.',404);check(old.revision===d.revision,'This result changed. Reopen it first.',409);care.labs=care.labs.filter(l=>l.id!==old.id);
  }else if(type==='care.med.save'){
   const old=d.id?care.meds.find(m=>m.id===d.id):null;check(!d.id||old,'Medicine not found.',404);if(old)check(old.revision===d.revision,'This medicine changed. Reopen it to edit.',409);check(old||care.meds.length<LIMITS.meds,'Too many medicines.');
-  const data=medData(d);const med={id:old?.id??randomUUID(),...data,stoppedOn:old?.stoppedOn??null,createdBy:old?.createdBy??who,revision:(old?.revision??0)+1,plans:[...(old?.plans??[]),{...data,savedBy:who,savedAt:now}].slice(-LIMITS.history)};
+  const data=medData(d);check(data.schedule!=='alternate'||!data.notifyAt||data.startedOn||care.entries.some(e=>visible(e,who)&&e.kind==='dose'&&e.data.med===old?.id&&e.data.status==='taken'),'Add the day of the first dose in “Started on”, so the notification knows which days.');const med={id:old?.id??randomUUID(),...data,stoppedOn:old?.stoppedOn??null,createdBy:old?.createdBy??who,revision:(old?.revision??0)+1,plans:[...(old?.plans??[]),{...data,savedBy:who,savedAt:now}].slice(-LIMITS.history)};
   if(old)care.meds[care.meds.indexOf(old)]=med;else care.meds.push(med);result={ok:true,id:med.id};
  }else if(type==='care.med.stop'){
   const m=care.meds.find(x=>x.id===d.id);check(m,'Medicine not found.',404);check(m.revision===d.revision,'This medicine changed. Reopen it first.',409);check(isDay(d.stoppedOn),'Choose the stop date.');m.stoppedOn=d.stoppedOn;m.revision++;
  }else if(type==='care.paper.add'){
   care.papers??=[];check(typeof d.id==='string'&&/^[\w-]{8,64}$/.test(d.id)&&!care.papers.some(x=>x.id===d.id),'Invalid paper.');check(PAPER_TYPES.includes(d.mime),'Use a photo or a PDF.');check(Number.isInteger(d.size)&&d.size>0,'Invalid paper.');check(care.papers.length<LIMITS.papers,'Too many papers.');
-  care.papers.push({id:d.id,...paperData(d),mime:d.mime,size:d.size,addedBy:who,addedAt:now,revision:1});result={ok:true,id:d.id};
+  care.papers.push({id:d.id,...paperData(d,localDay(now,zone)),mime:d.mime,size:d.size,addedBy:who,addedAt:now,revision:1});result={ok:true,id:d.id};
  }else if(type==='care.paper.save'){
-  care.papers??=[];const old=care.papers.find(x=>x.id===d.id);check(old,'Paper not found.',404);check(old.revision===d.revision,'This paper changed. Reopen it to edit.',409);care.papers[care.papers.indexOf(old)]={...old,...paperData(d),revision:old.revision+1};
+  care.papers??=[];const old=care.papers.find(x=>x.id===d.id);check(old,'Paper not found.',404);check(old.revision===d.revision,'This paper changed. Reopen it to edit.',409);care.papers[care.papers.indexOf(old)]={...old,...paperData(d,localDay(now,zone)),revision:old.revision+1};
  }else if(type==='care.paper.delete'){
   care.papers??=[];const old=care.papers.find(x=>x.id===d.id);check(old,'Paper not found.',404);check(old.revision===d.revision,'This paper changed. Reopen it first.',409);care.papers=care.papers.filter(x=>x.id!==old.id);result={ok:true,deleted:old.id};
  }else if(type==='care.appt.save'){
@@ -189,17 +203,31 @@ export function careChange(s,who,type,d={},now=Date.now()){
  care.revision++;s.version++;return result;
 }
 
+// Word results ("Negative") are compared only with a word range printed on the same sheet.
+// Whole words only: "Negative - Trace" or "Negative / Positive" is left for the reader, with no status.
+const END="\\s*\\.?\\s*$",word=t=>new RegExp('^\\s*('+t+')'+END,'i');
+const WORDS=[[word('negative|\\(?-ve\\)?|non[- ]?reactive|not (detected|seen|found)|nil|none|absent'),word('positive|\\(?\\+ve\\)?|reactive|detected|present|traces?|\\+{1,4}')],[word('normal'),word('abnormal')]];
+function resultStatus(l){
+ if(num(l.value))return status(l.value,l.lo,l.hi);
+ const limit=/^\s*([<>])\s*(=?)\s*(.+)$/.exec(l.valueText??''),n=limit?printedNumber(limit[3]):null,{lo,hi}=l;
+ if(n!==null){const eq=!!limit[2];if(n<0)return 'none';
+  if(limit[1]==='<'){if(lo!==null&&lo!==0)return n<lo||(n===lo&&!eq)?'below':'none';return hi!==null&&n<=hi?'in':'none';}
+  if(hi!==null)return n>hi||(n===hi&&!eq)?'above':'none';return lo!==null&&n>=lo?'in':'none';}
+ for(const [usual,other] of WORDS)if(usual.test(l.rangeText??''))return usual.test(l.valueText??'')?'in':other.test(l.valueText??'')?'differs':'none';
+ return 'none';
+}
 function status(v,lo,hi){if(lo===null&&hi===null)return 'none';if(lo!==null&&v<lo)return 'below';if(hi!==null&&v>hi)return 'above';return 'in';}
 function distance(v,lo,hi){if(lo!==null&&v<lo)return lo-v;if(hi!==null&&v>hi)return v-hi;return 0;}
 export function labTrend(latest,previous){
- const lo=latest.lo,hi=latest.hi,st=status(latest.value,lo,hi);if(!previous)return {status:st,trend:'single'};
+ const lo=latest.lo,hi=latest.hi,st=resultStatus(latest);if(!previous)return {status:st,trend:'single'};
  if(unitKey(latest.unit)!==unitKey(previous.unit))return {status:st,trend:'incompatible'};
+ if(!num(latest.value)||!num(previous.value))return {status:st,trend:latest.valueText?.toLowerCase()===previous.valueText?.toLowerCase()?'same':'incompatible'};
  if(latest.value===previous.value)return {status:st,trend:'same'};
  const up=latest.value>previous.value,d1=distance(latest.value,lo,hi),d0=distance(previous.value,lo,hi);
  if(d1===0&&d0===0)return {status:st,trend:up?'up':'down'};
  return {status:st,trend:d1<d0?'better':'away',direction:up?'up':'down'};
 }
-const outside=t=>['below','above'].includes(t.status);
+const outside=t=>['below','above','differs'].includes(t.status);
 function labsView(care){
  const groups=new Map();for(const l of care.labs){const k=labKey(l.test);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(l);}
  const tests=[];for(const [key,list] of groups){
@@ -208,7 +236,7 @@ function labsView(care){
  }
  // Ferritin inside the lab's range can still mean low iron when transferrin saturation is under 20% (ferritin under 100 with low saturation).
  const fer=tests.find(t=>t.key==='ferritin'),sat=tests.find(t=>t.key==='transferrin saturation');
- if(fer?.latest&&sat?.latest&&fer.status==='in'&&fer.latest.value<100&&sat.latest.value<20&&Math.abs(Date.parse(fer.latest.date)-Date.parse(sat.latest.date))<=31*86400000)
+ if(fer?.latest&&sat?.latest&&fer.status==='in'&&num(fer.latest.value)&&fer.latest.value<100&&num(sat.latest.value)&&sat.latest.value<20&&Math.abs(Date.parse(fer.latest.date)-Date.parse(sat.latest.date))<=31*86400000)
   fer.caution={satValue:sat.latest.valueText,satDate:sat.latest.date};
  return tests.sort((a,b)=>a.group.localeCompare(b.group)||a.test.localeCompare(b.test));
 }
@@ -216,15 +244,22 @@ function sleepHours(entries,day,zone,now){const a=dayStart(day,zone),b=dayStart(
 function medsView(care,todayDoses,allDoses,today,zone){
  const weekday=new Date(today+'T12:00:00Z').getUTCDay();
  return care.meds.map(m=>{
-  const active=(!m.stoppedOn||m.stoppedOn>=today)&&(!m.startedOn||m.startedOn<=today)&&(!m.until||m.until>=today);
+  const ended=!!(m.stoppedOn&&m.stoppedOn<=today)||!!(m.until&&m.until<today),active=!ended&&(!m.startedOn||m.startedOn<=today);
+  const endedOn=ended?[m.stoppedOn,m.until].filter(Boolean).sort()[0]:null;
   const lastDose=allDoses.find(e=>e.data.med===m.id&&e.data.status==='taken')?.occurredAt??null;
   // Every other day: counted from the last dose taken, or from the start date before the first one.
-  const anchor=lastDose?localDay(lastDose,zone):m.startedOn||'';const gap=anchor?Math.round((Date.parse(today)-Date.parse(anchor))/DAY):null;
-  const scheduled=active&&(m.schedule==='daily'||(m.schedule==='weekly'&&m.weekday===weekday)||(m.schedule==='alternate'&&gap!==null&&(gap===0||gap>=2)));
+  // An unlogged day never turns it into a daily medicine: the rhythm stays one day on, one day off.
+  const lastDay=lastDose?localDay(lastDose,zone):'';const anchor=lastDay>(m.startedOn||'')?lastDay:m.startedOn||lastDay;const gap=anchor?Math.round((Date.parse(today)-Date.parse(anchor))/DAY):null;
+  const scheduled=active&&(m.schedule==='daily'||(m.schedule==='weekly'&&m.weekday===weekday)||(m.schedule==='alternate'&&gap!==null&&gap>=0&&gap%2===0));
   const logged=todayDoses.filter(e=>e.data.med===m.id);
   const slots=m.times.length?m.times:['any'];const filled=new Set(logged.filter(e=>e.data.slot).map(e=>e.data.slot));
-  const pending=scheduled?slots.filter(t=>!filled.has(t)):[];
-  return {until:m.until??'',notifyAt:m.notifyAt??'',nextDay:m.schedule==='alternate'&&anchor?addDays(anchor,2)>today?addDays(anchor,2):today:null,id:m.id,name:m.name,dose:m.dose,schedule:m.schedule,times:m.times,weekday:m.weekday,notes:m.notes,startedOn:m.startedOn,stoppedOn:m.stoppedOn,source:m.source,revision:m.revision,active,scheduledToday:scheduled,pendingToday:pending.filter(t=>t!=='any'),doneToday:scheduled&&pending.length===0,takenToday:logged.filter(e=>e.data.status==='taken').length,skippedToday:logged.filter(e=>e.data.status==='skipped').length,lastDose};
+  if(!m.times.length&&logged.length)filled.add('any');
+  // A dose logged before the times were added or changed still counts for today.
+  const pending=scheduled?slots.filter(t=>!filled.has(t)):[],mins=t=>Number(t.slice(0,2))*60+Number(t.slice(3));
+  if(m.times.length)for(const e of logged)if(!m.times.includes(e.data.slot)&&pending.length){const at=isTime(e.data.slot)?mins(e.data.slot):null;
+   const near=at===null?0:pending.reduce((best,t,k)=>Math.abs(mins(t)-at)<Math.abs(mins(pending[best])-at)?k:best,0);pending.splice(near,1);}
+  const nextDay=m.schedule!=='alternate'||gap===null||ended?null:gap<0?(anchor===lastDay?addDays(anchor,2):anchor):addDays(today,gap%2?1:pending.length?0:2);
+  return {until:m.until??'',notifyAt:m.notifyAt??'',nextDay:nextDay&&m.until&&nextDay>m.until?null:nextDay,ended,endedOn,id:m.id,name:m.name,dose:m.dose,schedule:m.schedule,times:m.times,weekday:m.weekday,notes:m.notes,startedOn:m.startedOn,stoppedOn:m.stoppedOn,source:m.source,revision:m.revision,active,scheduledToday:scheduled,pendingToday:pending.filter(t=>t!=='any'),doneToday:scheduled&&pending.length===0,takenToday:logged.filter(e=>e.data.status==='taken').length,skippedToday:logged.filter(e=>e.data.status==='skipped').length,lastDose};
  });
 }
 const strip=(e,who)=>({id:e.id,kind:e.kind,occurredAt:e.occurredAt,loggedAt:e.loggedAt,loggedBy:e.loggedBy,visibility:e.visibility,source:e.source,data:e.data,revision:e.revision,edited:e.history.length>0,editedBy:e.editedBy??null,editedAt:e.editedAt??null,canEdit:canEdit(e,who)});
@@ -249,7 +284,7 @@ export function careSnapshot(s,who,now=Date.now()){
  const attention=[...labs.filter(t=>t.latest&&outside(t)&&t.trend==='away').map(t=>({type:'lab',key:t.key,test:t.test,status:t.status,direction:t.direction})),...meds.filter(m=>m.scheduledToday&&!m.doneToday).map(m=>({type:'dose',id:m.id,name:m.name,times:m.pendingToday}))];
  const recent=mine.filter(e=>e.occurredAt>=now-LIMITS.recentDays*DAY).slice(0,LIMITS.recentMax);
  const medWeek=meds.map(m=>({id:m.id,days:days.map(d=>({day:d.day,status:week.filter(x=>x.day===d.day&&x.e.kind==='dose'&&x.e.data.med===m.id).map(x=>x.e.data.status)}))}));
- const view={zone,today,medWeek,serverNow:now,canPrivate:who==='Safy',entries:recent.map(e=>strip(e,who)),olderEntries:mine.length>recent.length,week:days,flare,todayBelly:todayBelly&&strip(todayBelly,who),todayBathroom:days[6].bathroom??0,lastCheckin:lastCheckin&&strip(lastCheckin,who),labs,keyLabs:KEY_LABS.map(k=>labs.find(t=>t.latest&&(t.key===k||t.key.startsWith(k+' ')))).filter(Boolean),attention,improving:labs.filter(t=>t.latest&&outside(t)&&t.trend==='better').map(t=>t.test),unchanged:labs.filter(t=>t.latest&&outside(t)&&t.trend==='same').map(t=>t.test),meds,cases:care.cases??[],milestones:[...(care.milestones??[])].sort((a,b)=>b.date.localeCompare(a.date)||a.title.localeCompare(b.title)).map(({id,date,kind,title,note,paper,historical,revision,addedBy})=>({id,date,kind,title,note,paper,historical,revision,addedBy})),doctors:(care.doctors??[]).map(({id,specialty,name,phone,note,revision})=>({id,specialty,name,phone,note,revision})),crohn:{treatment:care.crohn?.treatment??''},papers:[...(care.papers??[])].sort((a,b)=>b.date.padEnd(10,'z').localeCompare(a.date.padEnd(10,'z'))||a.title.localeCompare(b.title)).map(({id,date,kind,title,note,mime,size,revision,addedBy})=>({id,date,kind,title,note,mime,size,revision,addedBy})),appointments:[...(care.appointments??[])].sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time)).map(({id,date,time,kind,title,doctor,place,note,remind,revision})=>({id,date,time,kind,title,doctor,place,note,remind,revision})),breast:{intervalMonths:care.breast?.intervalMonths??null,lastOn:care.breast?.lastOn??''},guide:(care.guide??[]).map(({id,kind,title,body,action,source,url,date,revision})=>({id,kind,title,body,action,source,url,date,revision}))};
+ const view={zone,today,medWeek,serverNow:now,canPrivate:who==='Safy',entries:recent.map(e=>strip(e,who)),olderEntries:mine.length>recent.length,week:days,flare,todayBelly:todayBelly&&strip(todayBelly,who),todayBathroom:days[6].bathroom??0,lastCheckin:lastCheckin&&strip(lastCheckin,who),labs,keyLabs:KEY_LABS.map(k=>labs.find(t=>t.latest&&(t.key===k||t.key.startsWith(k+' ')))).filter(Boolean),attention,improving:labs.filter(t=>t.latest&&outside(t)&&t.trend==='better').map(t=>t.test),unchanged:labs.filter(t=>t.latest&&outside(t)&&t.trend==='same').map(t=>t.test),meds,cases:care.cases??[],milestones:[...(care.milestones??[])].sort((a,b)=>b.date.localeCompare(a.date)||a.title.localeCompare(b.title)).map(({id,date,kind,title,note,paper,historical,revision,addedBy})=>({id,date,kind,title,note,paper,historical,revision,addedBy})),doctors:(care.doctors??[]).map(({id,specialty,name,phone,note,revision})=>({id,specialty,name,phone,note,revision})),crohn:{treatment:care.crohn?.treatment??''},papers:[...(care.papers??[])].sort((a,b)=>b.date.padEnd(10,'z').localeCompare(a.date.padEnd(10,'z'))||a.title.localeCompare(b.title)).map(({id,date,kind,title,note,mime,size,revision,addedBy})=>({id,date,kind,title,note,mime,size,revision,addedBy})),appointments:[...(care.appointments??[])].sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time)).map(({id,date,time,kind,title,doctor,place,note,remind,notifyOn,notifyAt,revision})=>({id,date,time,kind,title,doctor,place,note,remind,notifyOn:notifyOn??'',notifyAt:notifyAt??'',revision})),breast:{intervalMonths:care.breast?.intervalMonths??null,lastOn:care.breast?.lastOn??''},guide:(care.guide??[]).map(({id,kind,title,body,action,source,url,date,revision})=>({id,kind,title,body,action,source,url,date,revision}))};
  memo.set(who,{key,view});return view;
 }
 // Older entries, page by page, with the same privacy filter.
@@ -269,18 +304,18 @@ export function careSeedFromEnv(s,raw,now=Date.now()){seeding=true;try{const r=s
 function seedFromEnv(s,raw,now){
  const buf=Buffer.from(raw.trim(),'base64');const data=JSON.parse((buf[0]===0x1f&&buf[1]===0x8b?gunzipSync(buf):buf).toString('utf8'));let added=0,skipped=0;
  const before=JSON.stringify([s.care?.labs?.length??0,s.care?.milestones?.length??0,s.care?.guide?.length??0]);
- for(let i=0;i<(data.labs??[]).length;i+=LIMITS.import){const r=careChange(s,'Mahmoud','care.labs.import',{labs:data.labs.slice(i,i+LIMITS.import)},now);added+=r.added;skipped+=r.skipped;}
+ let refused=0;for(const l of data.labs??[]){try{const r=careChange(s,'Mahmoud','care.labs.import',{labs:[l]},now);added+=r.added;skipped+=r.skipped;}catch{refused++;}}
  for(const d of data.entries??[]){check(d&&d.kind==='sleep'&&num(d.data?.start)&&num(d.data?.end),'Only finished sleeps can be seeded.');if((s.care?.entries??[]).some(e=>e.kind==='sleep'&&e.data.start===d.data.start&&e.data.end===d.data.end)){skipped++;continue;}careChange(s,'Mahmoud','care.entry.add',{kind:'sleep',data:d.data,source:d.source??'Told to Mahmoud'},now);added++;}
  for(let i=0;i<(data.milestones??[]).length;i+=LIMITS.import){const r=careChange(s,'Mahmoud','care.milestones.import',{milestones:data.milestones.slice(i,i+LIMITS.import)},now);added+=r.added;skipped+=r.skipped;}
  for(const u of data.updates?.guide??[]){const g=s.care?.guide?.find(x=>x.title===u.match);if(!g){skipped++;continue;}const next={...g,...guideData({...g,...u}),revision:g.revision+1};if(JSON.stringify(next)!==JSON.stringify({...g,revision:g.revision+1})){Object.assign(g,next);added++;}else skipped++;}
  for(const u of data.updates?.milestones??[]){const m=s.care?.milestones?.find(x=>x.date===u.matchDate&&x.title===u.matchTitle);if(!m){skipped++;continue;}const {matchDate,matchTitle,...rest}=u;const next=milestoneData({...m,...rest});if(Object.keys(next).every(k=>JSON.stringify(next[k])===JSON.stringify(m[k]))){skipped++;continue;}Object.assign(m,next,{revision:m.revision+1});added++;}
- for(const u of data.updates?.labs??[]){const l=s.care?.labs?.find(x=>labKey(x.test)===labKey(u.matchTest)&&x.date===u.matchDate);if(!l){skipped++;continue;}const {matchTest,matchDate,...rest}=u;const next=labData({...l,...rest});if(Object.keys(next).every(k=>JSON.stringify(next[k])===JSON.stringify(l[k]))){skipped++;continue;}
+ for(const u of data.updates?.labs??[]){if(!u||typeof u!=='object'){refused++;continue;}const l=s.care?.labs?.find(x=>labKey(x.test)===labKey(u.matchTest)&&x.date===u.matchDate);if(!l){skipped++;continue;}const {matchTest,matchDate,...rest}=u;let next;try{next=labData({...l,...rest},localDay(now,careZone(s)));}catch{refused++;continue;}if(Object.keys(next).every(k=>JSON.stringify(next[k])===JSON.stringify(l[k]))){skipped++;continue;}
   l.history=[...(l.history??[]),{value:l.value,valueText:l.valueText,unit:l.unit,lo:l.lo,hi:l.hi,rangeText:l.rangeText,flag:l.flag,date:l.date,source:l.source,verified:l.verified,editedBy:'Mahmoud',editedAt:now}].slice(-LIMITS.history);Object.assign(l,next,{revision:l.revision+1,editedBy:'Mahmoud'});added++;}
  for(const k of data.cases??[]){check(k&&typeof k.id==='string'&&/^[\w-]{2,40}$/.test(k.id),'Invalid case.');check(JSON.stringify(k).length<20000,'Case too long.');s.care??={};s.care.cases??=[];const old=s.care.cases.find(x=>x.id===k.id);const next={...k,photos:old?.photos??[]};if(old&&JSON.stringify(old)===JSON.stringify(next)){skipped++;continue;}if(old)s.care.cases[s.care.cases.indexOf(old)]=next;else s.care.cases.push(next);added++;}
- for(const m of data.meds??[]){if((s.care?.meds??[]).some(x=>x.name.toLowerCase()===String(m.name).toLowerCase())){skipped++;continue;}careChange(s,'Mahmoud','care.med.save',m,now);added++;}
- for(const a of data.appointments??[]){if((s.care?.appointments??[]).some(x=>x.date===a.date&&x.title===a.title)){skipped++;continue;}careChange(s,'Mahmoud','care.appt.save',a,now);added++;}
+ for(const m of data.meds??[]){if((s.care?.meds??[]).some(x=>x.name.toLowerCase()===String(m.name).toLowerCase())){skipped++;continue;}try{careChange(s,'Mahmoud','care.med.save',m,now);added++;}catch{refused++;}}
+ for(const a of data.appointments??[]){if((s.care?.appointments??[]).some(x=>x.date===a.date&&x.title===a.title)){skipped++;continue;}try{careChange(s,'Mahmoud','care.appt.save',a,now);added++;}catch{refused++;}}
  if((data.guide??[]).length){const r=careChange(s,'Mahmoud','care.guide.import',{guide:data.guide},now);added+=r.added;skipped+=r.skipped;}
- return {added,skipped,changed:added>0};
+ return {added,skipped,...(refused?{refused}:{}),changed:added>0};
 }
 
 // Tell Safy when Mahmoud logs something about her. Quick entries are merged into one message,
@@ -326,7 +361,7 @@ export function careReminders(s,now=Date.now()){
  const todayDoses=doses.filter(e=>localDay(e.occurredAt,zone)===today);
  for(const m of medsView({meds:(care.meds??[]).filter(m=>m.notifyAt)},todayDoses,doses,today,zone)){if(!m.scheduledToday||m.doneToday||now<instant(today,m.notifyAt,zone))continue;
   out.push({key:'care:med:'+m.id+':'+today,to:'Safy',body:'Today is a '+m.name+' day'+(m.notes?' · '+m.notes:'')+'.'});}
- for(const a of care.appointments??[]){if(a.remind===false||!a.notifyOn||a.notifyOn!==today||now<instant(today,a.notifyAt,zone))continue;const when=a.time?' at '+a.time:'';const what=a.title+(a.doctor?' with '+a.doctor:'');const day=a.date===today?'Today':a.date===tomorrow?'Tomorrow':'On '+a.date;
+ for(const a of care.appointments??[]){if(!a.notifyOn||a.notifyOn!==today||now<instant(today,a.notifyAt,zone))continue;const when=a.time?' at '+a.time:'';const what=a.title+(a.doctor?' with '+a.doctor:'');const day=a.date===today?'Today':a.date===tomorrow?'Tomorrow':'On '+a.date;
   out.push({key:'care:apptnote:'+a.id+':'+a.notifyOn+a.notifyAt,to:'Safy',body:day+when+': '+what+'.'});}
  const evening=instant(today,'19:00',zone);if(now<evening)return out;
  for(const a of care.appointments??[]){if(a.remind===false||a.notifyOn||a.date!==tomorrow)continue;const when=a.time?' at '+a.time:'';const what=a.title+(a.doctor?' with '+a.doctor:'');
