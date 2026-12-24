@@ -24,6 +24,7 @@ let cv,g,phase='',h=0,hold=false,last=0,W=1,H=1,cx=0,cy=0,dp=1,parts=[],dust=[],
 let snd=true;try{snd=localStorage.getItem('our-place:forever-sound')!=='off';}catch{}
 const lock='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 const priv=`<div><div class="pr">${lock}Private. He sees only what you send.</div></div>`;
+const again='<div><button class="no sm" id="so">Start over</button></div>';
 const buzz=v=>{try{navigator.vibrate&&navigator.vibrate(v);}catch{}};
 const later=(f,ms)=>tm.push(setTimeout(f,ms)),clear=()=>{tm.forEach(clearTimeout);tm=[];};
 function tone(f,d=0,v=.05){if(!snd)return;try{ac=ac||new(window.AudioContext||webkitAudioContext)();ac.resume();const t=ac.currentTime+d;for(const[m,k]of[[1,1],[2,.22],[3.01,.07]]){const o=ac.createOscillator(),q=ac.createGain();o.frequency.value=f*m;q.gain.setValueAtTime(0,t);q.gain.linearRampToValueAtTime(v*k,t+.03);q.gain.exponentialRampToValueAtTime(.0001,t+2.6);o.connect(q).connect(ac.destination);o.start(t);o.stop(t+2.7)}}catch(_){}}
@@ -77,14 +78,16 @@ function her(){
   else{say('He has your words.','You’ll see here what he does with them.');foot('<div><button class="no" id="cw">Change my words</button></div>'+priv);on('cw',()=>needUI());}
   return;
  }
- if(D.n){say('','');mode('sen');foot(`<div class="cap">${D.n>=4?'Still yours. Hold the heart.':'Hold to go on'}</div>`+priv);return;}
+ if(D.n){say('','');mode('sen');foot(`<div class="cap">${D.n>=4?'Still yours. Hold the heart.':'Hold to go on'}</div>`+again+priv);on('so',startOver);return;}
  say('For you, Safy.',saved().paper?'Hold the heart. Don’t let go.':'Open the gold paper first.');foot(priv);
 }
+// Hers to replay as often as she likes until she answers; only her own phone knows.
+function startOver(){if(D.ans||pend)return;keep({n:0});D.n=0;dq=0;nud=0;words.ok=0;buzz(20);tone(NT[0]);show();}
 function ask(){clear();hold=false;h=0;cur=-1;phase='ask';foot('');later(question,350);}
 function question(){phase='choose';buzz([20,60,30]);say('','');mode('sen');choices(true);}
 function choices(slow){
- foot('<button class="go" id="go">Let’s make it real</button><div class="row"><button class="no" id="nd">I need something first</button><button class="no" id="no">Keep it to myself</button></div>',slow);
- on('go',yes);on('nd',()=>needUI());
+ foot('<button class="go" id="go">Let’s make it real</button><div class="row"><button class="no" id="nd">I need something first</button><button class="no" id="no">Keep it to myself</button></div>'+again,slow);
+ on('go',yes);on('so',startOver);on('nd',()=>needUI());
  on('no',()=>{phase='wait';mode('');say('Kept.','Only you know. Nothing was sent.');foot('');later(show,2800);});
 }
 async function yes(){
@@ -138,7 +141,7 @@ let letterDone=null;const letter=done=>{letterDone=done||null;if(!D.note)ctx.syn
 function boom(n){for(let i=0;i<n;i++){const a=Math.random()*6.283,v=60+Math.random()*250;parts.push({x:cx+Math.cos(a)*118,y:cy+Math.sin(a)*118,vx:Math.cos(a)*v,vy:Math.sin(a)*v,l:1,r:1+Math.random()*2.6,c:Math.random()<.6?'255,214,150':'236,150,176'});}}
 const can=()=>phase==='idle'&&!(D.need&&!D.felt);
 const down=e=>{unlock();if(e.clientX!=null){const q=$('h').getBoundingClientRect(),x=e.clientX-q.left-145,y=e.clientY-q.top-145;if(x<0&&y<30&&Math.hypot(x,y)>88&&view==='S'&&D.n>=4&&/choose|idle/.test(phase)&&!(D.need&&!D.felt)){nudge();return;}}if(!can())return;e.preventDefault?.();hold=true;};
-const up=()=>{if(hold&&phase==='idle'&&D.n<4)foot('<div class="cap">Hold to go on</div>'+priv);hold=false;cur=-1;};
+const up=()=>{if(hold&&phase==='idle'&&D.n<4){foot('<div class="cap">Hold to go on</div>'+(D.n?again:'')+priv);if(D.n)on('so',startOver);}hold=false;cur=-1;};
 function size(){if(!root||tabNow!=='forever')return;const st=$('st'),typing=root.activeElement?.tagName==='TEXTAREA';if(!typing)$('wr').className=st.clientHeight<592?'short':'';measure();words.ok=0;dp=Math.min(3,devicePixelRatio||1);const r=st.getBoundingClientRect(),q=$('h').getBoundingClientRect();if(!r.width)return;W=r.width;H=r.height;cv.width=W*dp;cv.height=H*dp;cx=q.left-r.left+145;cy=q.top-r.top+145;dust=Array.from({length:46},()=>({x:Math.random()*W,y:Math.random()*H,r:.4+Math.random()*1.3,s:4+Math.random()*13,a:Math.random()*6.28}));}
 const N=5,TP=2*Math.PI;
 function gem(x,y,k,T){g.save();g.translate(x,y);g.scale(k,k);g.shadowColor='rgba(255,240,215,.95)';g.shadowBlur=18*dp;g.fillStyle='#fffaf0';g.beginPath();g.moveTo(-13,-4);g.lineTo(-7,-12);g.lineTo(7,-12);g.lineTo(13,-4);g.lineTo(0,12);g.closePath();g.fill();g.shadowBlur=0;
