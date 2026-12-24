@@ -131,7 +131,7 @@ function recoverBinding(){if(!document.hidden){bindAfter=0;bind().catch(()=>{});
 window.addEventListener('online',recoverBinding);window.addEventListener('focus',recoverBinding);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)recoverBinding();});
 setInterval(()=>{if(who&&!document.hidden)bind().catch(()=>{});},15000);
-function receive(url){try{const u=new URL(url,location.origin);if(u.origin!==location.origin)return;const value=JSON.parse(u.searchParams.get('notice'));if(value&&['chat','space','together'].includes(value.tab))pending=value;}catch{}deliver();}
+function receive(url){try{const u=new URL(url,location.origin);if(u.origin!==location.origin)return;const value=JSON.parse(u.searchParams.get('notice'));if(value&&['chat','space','together','forever'].includes(value.tab))pending=value;}catch{}deliver();}
 function deliver(){if(who&&pending){const value=pending;pending=null;window.dispatchEvent(new CustomEvent('our-place-notification',{detail:value}));}}
 if(supported)navigator.serviceWorker.addEventListener('message',e=>{if(e.data?.type==='notification-open')receive(e.data.url);});
 window.addEventListener('focus',presence);window.addEventListener('blur',()=>queueMicrotask(presence));window.addEventListener('online',presence);window.addEventListener('offline',presence);document.addEventListener('fullscreenchange',()=>queueMicrotask(presence));

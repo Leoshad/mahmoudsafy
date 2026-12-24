@@ -1,4 +1,5 @@
 import {participantsOf} from './activity-participants.mjs';
+import {foreverEvents} from './forever.mjs';
 const people=['Mahmoud','Safy'];
 const other=n=>people.find(p=>p!==n);
 // Only event metadata reaches notifications. Never include chat text, cards or secret words.
@@ -47,6 +48,7 @@ export function attentionEvents(before,after,actor){
   for(const n of post.likes??[])if(n!==post.by&&!old.likes?.includes(n))add('like:'+post.id+':'+n+':'+post.revision,post.by,n+' liked your post.',target,'wall',true);
  }
  const listening=after.listening;if(listening?.status==='invited'&&listening.id!==before.listening?.id)add('listen:'+listening.id,other(listening.owner),listening.owner+' invited you to listen together.',{tab:'together',game:'playlist'},'invitation');
+ foreverEvents(before,after,add);
  return out;
 }
 
