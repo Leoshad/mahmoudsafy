@@ -30,7 +30,8 @@ export async function resticBackup({archive,secret,folder,token,clientId,clientS
  // Give subprocesses only the environment they need, not application/API secrets.
  const env={PATH:process.env.PATH,HOME:work,TMPDIR:work,GOMAXPROCS:'2',GOMEMLIMIT:'96MiB',RESTIC_PASSWORD:password,RESTIC_REPOSITORY:repository||`rclone:op:our-place-restic-${family}`,RCLONE_CONFIG:join(work,'rclone.conf')};
  const options=['--no-cache','--pack-size','4','--compression','auto','-o',`rclone.program=${rclone}`];
- const run=args=>runBackupTool(program,[...options,...args],{env});
+ // Only the step name and exit code are ever reported; tool output stays private.
+ let step='config';const run=args=>{step=args[0];return runBackupTool(program,[...options,...args],{env});};
  try{
   if(!repository){
    if(!/^[a-zA-Z0-9_-]+$/.test(folder))throw Error('A fixed Drive folder is required.');
@@ -43,9 +44,9 @@ export async function resticBackup({archive,secret,folder,token,clientId,clientS
    if(!repository){let listing;try{listing=await runBackupTool(rclone,['lsf',`op:our-place-restic-${family}`,'--max-depth','1'],{env});}catch(e){if(e.code!==3)throw e;listing='';}if(listing.trim())throw Error('Existing backup repository needs repair.');}
    await run(['init']);
   }
-  await restoreRecoveryBackup(archive,raw,secret);
+  step='unpack';await restoreRecoveryBackup(archive,raw,secret);
   const sourceHash=await fileHash(raw),sourceBytes=(await stat(raw)).size;
-  const tag='run-'+randomUUID();
+  const tag='run-'+randomUUID();step='backup';
   const result=await runBackupTool(program,[...options,'backup','--json','--host','our-place','--tag',tag,'--stdin','--stdin-filename','our-place.sqlite'],{env,input:raw});
   const summary=result.trim().split('\n').map(line=>JSON.parse(line)).find(item=>item.message_type==='summary');
   if(!/^[a-f0-9]{8,64}$/.test(summary?.snapshot_id||''))throw Error('Backup snapshot missing.');
@@ -63,5 +64,6 @@ export async function resticBackup({archive,secret,folder,token,clientId,clientS
   let retentionWarning=false;
   try{await run(['forget','--tag','verified','--host','our-place','--group-by','host','--keep-last','3']);await run(['prune','--max-repack-size','0']);}catch{retentionWarning=true;}
   return {snapshotId,sourceBytes,newDataBytes:summary.data_added_packed,downloadRestored:true,retentionWarning};
+ }catch(error){error.step=step;throw error;
  }finally{await rm(work,{recursive:true,force:true});}
 }

@@ -113,9 +113,9 @@ export function googleBackup({store,origin,seal,open,secret,fetcher=fetch,env=pr
      console.info(JSON.stringify({event:'google_backup_verified',folderId:folder(),format:'restic-v1',...result}));
      if(result.retentionWarning)console.warn(JSON.stringify({event:'google_backup_retention_warning',format:'restic-v1'}));
      return;
-    }catch{
+    }catch(error){
      // The old independent recovery archive remains the safety fallback during migration.
-     console.warn(JSON.stringify({event:'google_backup_incremental_fallback',reason:'Incremental backup did not verify; using full archive.'}));
+     console.warn(JSON.stringify({event:'google_backup_incremental_fallback',reason:'Incremental backup did not verify; using full archive.',step:error?.step??null,exit:Number.isInteger(error?.code)?error.code:null}));
     }
    }
    const size=(await stat(path)).size,hash=createHash('md5');for await(const chunk of createReadStream(path))hash.update(chunk);const checksum=hash.digest('hex');

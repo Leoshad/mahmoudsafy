@@ -1,6 +1,19 @@
 (()=>{'use strict';
 const HUG_MOTION='/hug-motion.mp4';
 const HANDS_MOTION='/hold-hands-motion.mp4';
+// The two animations never change, so each phone keeps its own copy and does not download them on every open.
+// Change this name whenever either file changes (tests check it).
+const MOTION_CACHE='our-place-motion-5b06d33e2456';
+let motionStore=null;
+function motionCache(){return motionStore??=(async()=>{for(const name of await caches.keys())if(name.startsWith('our-place-motion-')&&name!==MOTION_CACHE)await caches.delete(name);return caches.open(MOTION_CACHE);})();}
+async function motionSource(url){
+ // Anything unexpected (private mode, no room, a failed download) falls back to the plain address, as before.
+ try{const store=await motionCache();let saved=await store.match(url);
+  if(!saved){const r=await fetch(url,{cache:'no-store'});if(r.status!==200)return url;const blob=await r.blob();if(!blob.size||blob.size!==Number(r.headers.get('content-length')||blob.size))return url;
+   try{await store.put(url,new Response(blob,{headers:{'Content-Type':'video/mp4'}}));}catch{}return URL.createObjectURL(blob);}
+  const blob=await saved.blob();return blob.size?URL.createObjectURL(new Blob([blob],{type:'video/mp4'})):url;
+ }catch{return url;}
+}
 const host=document.querySelector('.conversation-window'),timeline=document.querySelector('#timeline');if(!host||!timeline)return;
 const layer=document.createElement('div');layer.id='shared-touch';layer.setAttribute('data-no-tab-swipe','');layer.hidden=true;layer.setAttribute('aria-label','A shared touch');
 // The same fingerprint outline is used for its resting, first-touch and filling layers.
@@ -15,7 +28,9 @@ let hugLoaded=false,momentKind='touch',lastMotion=0;let revealWanted=null,reveal
 const hugMedia={video:hugVideo,ready:false,requested:false};
 const handsVideo=document.createElement('video');handsVideo.muted=true;handsVideo.playsInline=true;handsVideo.preload='auto';handsVideo.hidden=true;handsVideo.setAttribute('aria-hidden','true');hugScene.append(handsVideo);
 const handsMedia={video:handsVideo,ready:false,requested:false};
-function loadMedia(media,url){if(media.requested)return;media.requested=true;media.video.addEventListener('loadeddata',()=>{media.ready=true;if(hugVideo===media.video)hugLoaded=true;ready();if(current)paint();},{once:true});media.video.addEventListener('error',()=>{media.ready=false;if(hugVideo===media.video){hugLoaded=false;if(current)paint();}ready();},{once:true});media.video.src=url;media.video.load();}
+function loadMedia(media,url){if(media.requested)return;media.requested=true;media.video.addEventListener('loadeddata',()=>{media.ready=true;if(hugVideo===media.video)hugLoaded=true;ready();if(current)paint();},{once:true});const failed=()=>{media.ready=false;if(hugVideo===media.video){hugLoaded=false;if(current)paint();}ready();};
+ const play=source=>{media.video.addEventListener('error',()=>{if(source===url)return failed();media.video.addEventListener('error',failed,{once:true});media.video.src=url;media.video.load();},{once:true});media.video.src=source;media.video.load();};
+ if(typeof caches==='undefined')play(url);else void motionSource(url).then(play);}
 function loadHug(){loadMedia(hugMedia,HUG_MOTION);}
 function loadHands(){loadMedia(handsMedia,HANDS_MOTION);}
 function openScene(){clearTimeout(sceneTimer);sceneReady=momentKind==='touch';layer.classList.toggle('hug-entering',!sceneReady);thumb.setAttribute('aria-disabled',String(!sceneReady));if(sceneReady)return;sceneTimer=setTimeout(()=>{sceneReady=true;layer.classList.remove('hug-entering');thumb.setAttribute('aria-disabled','false');paint();if(held&&current&&!current.localPreview&&current.sharedOpened!==false)void post('hold',current.id,{quiet:true});},700);}
