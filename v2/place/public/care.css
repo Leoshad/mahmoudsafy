@@ -490,3 +490,14 @@
 #care .calm-newest-row small,#care .calm-newest-foot small,#care .calm-newest.flat>small{font-size:13px;color:#A89DA8}
 #care .calm-newest-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px}
 #care .calm-primary small{font:inherit;color:inherit}
+
+/* Real hope, at the top of Worth knowing */
+#care .hope-top{display:flex;flex-direction:column;gap:6px;padding:22px 20px;border-radius:24px;background:radial-gradient(circle at 85% 0,#7a4a2e 0,#3a2430 45%,#231a26 100%);border:1px solid #6b4a3a}
+#care .hope-top .calm-eyebrow{color:#F2C58A}#care .hope-top strong{font-family:'Noto Serif',Georgia,serif;font-weight:400;font-size:23px;line-height:1.3}#care .hope-top small{font-size:13px;color:#D3B9A6}
+#care .hope-card{--c:#8FD0D8;display:flex;flex-direction:column;gap:12px;padding:18px;border-radius:22px;border:1px solid color-mix(in srgb,var(--c) 32%,#1C1720);background:linear-gradient(165deg,color-mix(in srgb,var(--c) 14%,#1C1720),#1C1720 60%)}
+#care .hope-card.rose{--c:#F0A3BF}#care .hope-card.amber{--c:#EBC277}#care .hope-card.lilac{--c:#C9B8F5}
+#care .hope-head{display:flex;justify-content:space-between;align-items:center}#care .hope-topic{font-size:12px;letter-spacing:1.8px;font-weight:600;color:var(--c)}#care .hope-new{font-size:11px;font-weight:700;letter-spacing:1px;padding:3px 9px;border-radius:99px;background:var(--c);color:#17212a}
+#care .hope-card h3{margin:0;padding:0;font-family:'Noto Serif',Georgia,serif;font-weight:400;font-size:20px;line-height:1.35;letter-spacing:0;color:#F4EEEC}#care .hope-card p{margin:0;font-size:15px;line-height:1.55;color:#D6CDD4}
+#care .hope-you,#care .hope-ask{display:flex;flex-direction:column;gap:4px;font-size:15px;line-height:1.5}#care .hope-you{padding:12px 14px;border-radius:14px;background:#ffffff0b}#care .hope-you small,#care .hope-ask small{font-size:11px;letter-spacing:1.5px;color:var(--c)}
+#care .hope-foot{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}#care .hope-grade{font-size:12px;padding:4px 10px;border-radius:99px;border:1px solid var(--c);color:var(--c)}#care .hope-note{font-size:13px;color:#A89DA8}
+#care .hope-card{scroll-margin-top:80px}#care .hope-card.focus{box-shadow:0 0 0 2px var(--c)}

@@ -480,9 +480,19 @@ function render(){const root=$('#care');if(!root)return;const c=care();const bac
  make('p','Copied from '+(isSafy()?'your':'her')+' papers. Numbers exactly as printed; the doctor decides what they mean.',page,'calm-foot');}
 let storyFilter='all',guideFocus=null;
 function openGuide(id=null){guideFocus=id;showView('guide');if(id)setTimeout(()=>document.getElementById('guide-'+id)?.scrollIntoView({block:'start',behavior:'smooth'}),60);}
+// Real hope: only hopeful things with a checked source. Each card says how solid it is and what to ask the doctor.
+const HOPE_NEW_DAYS=45;
+function hopeCard(page,x,today){const story=x.kind==='story',card=make('article',undefined,page,'hope-card '+(x.tone||'teal')+(guideFocus===x.id?' focus':''));card.id='guide-'+x.id;
+ const head=make('div',undefined,card,'hope-head');make('span',x.topic,head,'hope-topic').dir='auto';const age=x.newsOn?(Date.parse(today)-Date.parse(x.newsOn))/864e5:Infinity;if(age>=0&&age<=HOPE_NEW_DAYS)make('span','NEW',head,'hope-new');
+ make('h3',x.title,card).dir='auto';make('p',x.body,card).dir='auto';if(x.small)make('small',x.small,card,'hope-note').dir='auto';
+ if(x.you){const you=make('div',undefined,card,'hope-you');make('small',isSafy()?'FOR YOU':'FOR SAFY',you);make('span',x.you,you).dir='auto';}
+ if(x.action){const ask=make('div',undefined,card,'hope-ask');make('small',story?'WHAT TO DO':'ASK THE DOCTOR',ask);make('span',x.action,ask).dir='auto';}
+ const foot=make('div',undefined,card,'hope-foot');if(x.grade)make('span',x.grade,foot,'hope-grade');for(const [name,url] of [[x.source,x.url],[x.source2,x.url2]])if(url){const l=make('a',(name||'Source')+' ↗',foot,'calm-guide-source');l.href=url;l.target='_blank';l.rel='noopener noreferrer';}}
+function renderHope(page,c){const list=['hope','story'].flatMap(k=>(c.guide??[]).filter(x=>x.kind===k));if(!list.length)return;const last=list.map(x=>x.date||'').sort().at(-1),top=make('div',undefined,page,'hope-top');make('span','REAL HOPE',top,'calm-eyebrow');make('strong','Good news about '+(isSafy()?'your':'her')+' body, all of it checked.',top);
+ if(last)make('small','Updated '+new Date(last+'T12:00:00Z').toLocaleDateString('en-GB',{month:'long',year:'numeric',timeZone:'UTC'}),top);for(const x of list)hopeCard(page,x,c.today);}
 function renderGuide(root,c){const page=make('div',undefined,root,'calm-page');const head=make('div',undefined,page,'calm-story-head');const back=button('',head,leaveView,'calm-back');back.setAttribute('aria-label','Back');back.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>';make('h2','Worth knowing',head);
  make('p','Notes made for '+(isSafy()?'you':'Safy')+' from published medical research and '+(isSafy()?'your':'her')+' own papers. Not a doctor’s advice: use them to ask better questions at each visit.',page,'calm-intro');
- const g=c.guide??[];if(!g.length)make('p','No notes yet.',page,'calm-quiet');
+ renderHope(page,c);const g=c.guide??[];if(!g.length)make('p','No notes yet.',page,'calm-quiet');
  for(const [k,label] of [['good','GOOD NEWS'],['ask','ASK THE DOCTOR'],['remember','DON’T FORGET'],['habit','SMALL HABITS THAT HELP'],['research','LATEST RESEARCH']]){const list=g.filter(x=>x.kind===k);if(!list.length)continue;const sec=make('section',undefined,page,'calm-section');make('h3',label,sec);
   for(const x of list){const card=make('article',undefined,sec,'calm-guide '+k+(guideFocus===x.id?' focus':''));card.id='guide-'+x.id;make('strong',x.title,card).dir='auto';make('p',x.body,card).dir='auto';if(x.action){const a=make('div',undefined,card,'calm-guide-action');make('small','WHAT TO DO',a);make('span',x.action,a).dir='auto';}
    if(x.url){const l=make('a',(x.source||'Source')+' ↗',card,'calm-guide-source');l.href=x.url;l.target='_blank';l.rel='noopener noreferrer';}else if(x.source)make('small',x.source,card,'calm-guide-source');}}}
