@@ -11,12 +11,9 @@ import {storageHealth} from './storage-health.mjs';
 import {unusedAudio,reclaimAudio} from './audio-storage.mjs';
 import {unusedPhotos, reclaimPhotos} from './photo-storage.mjs';
 const DAY = 86400000;
-export function retainedBackups(files){
- const sorted=[...files].sort().reverse();if(!sorted.length)return [];
- const day=name=>Math.floor(Number(name.split('-')[1])/DAY);
- const previous=sorted.find(n=>day(n)<day(sorted[0]));
- return [sorted[0],previous??sorted[1]].filter(Boolean);
-}
+// One verified local copy is kept: the newest. It replaces the older one only after it passes verification,
+// and verified copies also live on Google Drive. A second local copy left too little room for new photos and videos.
+export function retainedBackups(files){return [...files].sort().reverse().slice(0,1);}
 const key = secret => {
   if (typeof secret !== 'string' || secret.length < 32) throw Error('A valid SESSION_SECRET is required.');
   return createHash('sha256').update('our-place-backup-v1:' + secret).digest();
