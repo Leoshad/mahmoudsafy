@@ -501,13 +501,21 @@
 #care .hope-you,#care .hope-ask{display:flex;flex-direction:column;gap:4px;font-size:15px;line-height:1.5}#care .hope-you{padding:12px 14px;border-radius:14px;background:#ffffff0b}#care .hope-you small,#care .hope-ask small{font-size:11px;letter-spacing:1.5px;color:var(--c)}
 #care .hope-foot{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}#care .hope-grade{font-size:12px;padding:4px 10px;border-radius:99px;border:1px solid var(--c);color:var(--c)}#care .hope-note{font-size:13px;color:#A89DA8}
 #care .hope-card{scroll-margin-top:80px}#care .hope-card.focus{box-shadow:0 0 0 2px var(--c)}
-/* Real hope icon: floats over the Health page */
-#care .hope-icon{position:fixed;right:14px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:20;width:84px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:0;border:0;background:none;box-shadow:none;color:#ffe3b0;cursor:pointer;-webkit-tap-highlight-color:transparent}
-#care .hope-art{position:relative;display:block;width:68px;height:68px;border-radius:50%;background:#1b1319;box-shadow:0 6px 20px #000a,0 0 18px #f6b76566}#care .hope-art svg{position:relative;display:block;width:100%;height:100%}
-#care .hope-label{padding:3px 9px;border-radius:99px;background:#1b1319ee;border:1px solid #f2c58a77;font:600 12px/1.3 Roboto,system-ui,sans-serif;white-space:nowrap}
-#care .hope-rays,#care .hope-heart{transform-box:view-box;transform-origin:40px 40px}
-#care .fresh .hope-rays{animation:hope-turn 14s linear infinite}#care .fresh .hope-heart{animation:hope-beat 1.6s ease-in-out infinite}#care .fresh .hope-art{animation:hope-float 3.2s ease-in-out infinite}
-#care .fresh .hope-art::before{content:'';position:absolute;inset:0;border-radius:50%;border:2px solid #ffcf8a;animation:hope-ring 2.4s ease-out infinite}
-#care .calm-page{padding-bottom:120px}
-@keyframes hope-turn{to{transform:rotate(360deg)}}@keyframes hope-beat{0%,40%,100%{transform:scale(1)}15%{transform:scale(1.2)}28%{transform:scale(1.06)}}@keyframes hope-float{50%{transform:translateY(-6px)}}@keyframes hope-ring{from{transform:scale(1);opacity:.9}to{transform:scale(1.6);opacity:0}}
-@media(prefers-reduced-motion:reduce){#care .hope-icon *,#care .hope-art::before{animation:none!important}}
+/* Real hope icon: floats over the Health page, playful until opened, still alive after */
+#care .hope-icon{position:fixed;right:12px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:20;width:64px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:0;border:0;background:none;box-shadow:none;color:#ffe3b0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#care .hope-art{position:relative;display:block;width:50px;height:50px;border-radius:50%;background:#1b1319;box-shadow:0 5px 16px #000a,0 0 14px #f6b76566;transform-origin:50% 100%;animation:hope-play 9s ease-in-out infinite}#care .hope-art svg{position:relative;display:block;width:100%;height:100%}
+#care .hope-label{padding:2px 7px;border-radius:99px;background:#1b1319ee;border:1px solid #f2c58a77;font:600 11px/1.3 Roboto,system-ui,sans-serif;white-space:nowrap}
+#care .hope-rays,#care .hope-heart{transform-box:view-box;transform-origin:40px 40px}#care .hope-rays{animation:hope-turn 30s linear infinite}#care .hope-heart{animation:hope-beat 2.6s ease-in-out infinite}
+#care .hope-float{position:absolute;left:50%;top:12px;font:normal 13px/1 system-ui;color:#ff8fb0;opacity:0;pointer-events:none}
+#care .fresh .hope-art{animation-duration:4.5s}#care .fresh .hope-rays{animation-duration:12s}#care .fresh .hope-heart{animation-duration:1.4s}
+#care .fresh .hope-art::before{content:'';position:absolute;inset:0;border-radius:50%;border:2px solid #ffcf8a;animation:hope-ring 2.25s ease-out infinite}
+#care .fresh .hope-float{animation:hope-rise 4.5s ease-out infinite}#care .fresh .h1{animation-delay:.35s;font-size:10px;--x:-20px}#care .fresh .h2{animation-delay:.7s;font-size:15px;--x:14px}
+#care .hope-says{position:absolute;right:62px;top:8px;pointer-events:none}#care .hope-says span{position:absolute;right:0;top:0;padding:8px 13px;border-radius:16px 16px 4px 16px;background:#ffe9c9;color:#3a1f1a;font:600 13px/1.3 Roboto,system-ui,sans-serif;white-space:nowrap;box-shadow:0 5px 16px #0008;opacity:0;transform-origin:100% 60%;animation:hope-say 18s ease-in-out infinite}#care .hope-says .s0{animation-delay:1s}#care .hope-says .s1{animation-delay:7s}#care .hope-says .s2{animation-delay:13s}
+#care .hope-icon.pop .hope-art{animation:hope-pop .3s ease-out both}#care .hope-icon.pop .hope-says{display:none}
+#care .calm-page{padding-bottom:100px}
+@keyframes hope-turn{to{transform:rotate(360deg)}}@keyframes hope-beat{0%,40%,100%{transform:scale(1)}15%{transform:scale(1.22)}28%{transform:scale(1.06)}}@keyframes hope-ring{from{transform:scale(1);opacity:.9}to{transform:scale(1.6);opacity:0}}
+@keyframes hope-play{0%,34%,100%{transform:none}4%{transform:scale(1.12,.84)}9%{transform:translateY(-16px) scale(.94,1.08)}14%{transform:scale(1.1,.88)}18%{transform:rotate(-13deg)}22%{transform:rotate(11deg)}26%{transform:rotate(-7deg)}30%{transform:rotate(4deg)}}
+@keyframes hope-rise{0%,8%{opacity:0;transform:translate(-50%,0) scale(.5)}16%{opacity:1}48%,100%{opacity:0;transform:translate(calc(-50% + var(--x,4px)),-54px) scale(1.1)}}
+@keyframes hope-say{0%{opacity:0;transform:scale(.6)}2.5%{opacity:1;transform:scale(1.05)}4%,18%{opacity:1;transform:none}21%,100%{opacity:0;transform:scale(.8)}}
+@keyframes hope-pop{50%{transform:scale(1.35)}100%{transform:scale(1.15)}}
+@media(prefers-reduced-motion:reduce){#care .hope-icon *,#care .hope-art::before{animation:none!important}#care .hope-says .s0{opacity:1}}
