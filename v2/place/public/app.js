@@ -526,7 +526,15 @@ window.readTracker=window.OurReads?.({getState:()=>state,isChat:()=>tab==='chat'
 connect();
 let openingFinished=false;
 function finishOpening(){if(openingFinished)return;openingFinished=true;try{const saved=sessionStorage.getItem('our-place:tab');if(['together','space','care','forever'].includes(saved)&&tab==='chat'){history.replaceState({placeTab:saved},'');goto(saved,true);}}catch{}setTimeout(()=>{const splash=$('#welcome-splash');splash.classList.add('leaving');setTimeout(()=>{splash.hidden=true;window.dispatchEvent(new Event('our-place-ready'));},400);},Math.max(0,2000-(performance.now()-openingStarted)));}
-sync().then(connect).catch(e=>{if(state)error(e);}).finally(finishOpening);
+// The sign-in form is shown only when the server says there is no session. While the
+// connection is still waking up, the heart stays and the first load is retried.
+function openPlace(tries=0){sync().then(()=>{connect();if(state)finishOpening();}).catch(e=>{
+ if(openingFinished)return;if(state){error(e);finishOpening();return;}
+ if(e.status&&e.status<500&&e.status!==429){finishOpening();return;}
+ setTimeout(()=>{if(!openingFinished)openPlace(tries+1);},Math.min(4000,600*2**tries));
+});}
+setTimeout(()=>{if(!openingFinished)$('#welcome-splash small').textContent='Connecting…';},5000);
+openPlace();
 window.addEventListener('our-place-notification',event=>{Promise.resolve().then(async()=>{
  const target=event.detail;if(!state||!target)return;await sync();goto(target.tab);
  if(target.tab==='chat'){if(target.activity)resumeActivity(target.activity);else if(target.message)await openSource(target.message);}

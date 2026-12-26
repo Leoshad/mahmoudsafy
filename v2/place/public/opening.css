@@ -1,0 +1,21 @@
+/* The only stylesheet the first picture waits for. The others are linked after the splash in index.html. */
+html,body{background:#0b0b0e}
+body{margin:0}
+/* Opening: the heart settles into its gold frame, beats twice, then our names arrive. */
+#our-place-trial #welcome-splash{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(60% 45% at 50% 42%,#1d1520 0%,#0b0b0e 70%);color:#eee8e9;font:500 clamp(25px,7vw,40px) Georgia,serif;transition:opacity .4s ease}
+#our-place-trial #welcome-splash.leaving{opacity:0;pointer-events:none}
+#our-place-trial #welcome-splash.leaving .splash-frame{transform:scale(1.06);transition:transform .4s ease}
+#our-place-trial .splash-frame{position:relative;width:clamp(150px,42vw,200px);aspect-ratio:1;border-radius:24%;background:#352530;border:2px solid #d1b078;display:grid;place-items:center;margin-bottom:30px;box-shadow:0 0 0 0 #d1b07800,0 18px 50px #00000080;animation:splash-frame .7s cubic-bezier(.2,.8,.2,1) both,splash-ring 2.4s ease-in-out .9s infinite}
+#our-place-trial .splash-frame::after{content:"";position:absolute;inset:18%;border-radius:50%;background:radial-gradient(circle,#ce9ab166 0%,#ce9ab100 70%);filter:blur(6px);opacity:0;animation:splash-glow 1.4s ease-in-out .55s infinite}
+#our-place-trial .splash-frame img{position:relative;z-index:1;width:64%;height:auto;filter:drop-shadow(0 6px 10px #0006);animation:splash-in .6s cubic-bezier(.3,1.4,.5,1) .15s both,splash-beat 1.4s ease-in-out .75s infinite}
+#our-place-trial .splash-names{opacity:0;animation:splash-rise .7s cubic-bezier(.2,.8,.2,1) .75s both}
+#our-place-trial #welcome-splash small{font:13px system-ui;color:#d1b078;margin-top:18px;letter-spacing:2px;opacity:0;animation:splash-spell .9s ease 1.05s both}
+@keyframes splash-frame{from{opacity:0;transform:scale(.86)}to{opacity:1;transform:none}}
+@keyframes splash-ring{0%,100%{box-shadow:0 0 0 0 #d1b07800,0 18px 50px #00000080}35%{box-shadow:0 0 22px 2px #d1b07840,0 18px 50px #00000080}}
+@keyframes splash-in{from{opacity:0;transform:scale(.55)}to{opacity:1;transform:scale(1)}}
+@keyframes splash-beat{0%,40%,100%{transform:scale(1)}12%{transform:scale(1.09)}24%{transform:scale(.98)}32%{transform:scale(1.05)}}
+@keyframes splash-glow{0%,40%,100%{opacity:.25}12%{opacity:.9}32%{opacity:.6}}
+@keyframes splash-rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes splash-spell{from{opacity:0;letter-spacing:7px}to{opacity:1;letter-spacing:2px}}
+@media(prefers-reduced-motion:reduce){#our-place-trial #welcome-splash,#our-place-trial #welcome-splash *,#our-place-trial #welcome-splash .splash-frame::after{animation:none!important;transition:none!important;opacity:1!important}#our-place-trial .splash-frame::after{opacity:.3!important}}
+#our-place-trial #welcome-splash .name-heart{display:inline-block;height:.78em;width:auto;vertical-align:-.06em;margin:0 .12em;filter:drop-shadow(0 2px 4px #0007)}
